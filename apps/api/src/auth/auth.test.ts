@@ -161,7 +161,7 @@ describe('cross-site requests', () => {
 describe('the session endpoint', () => {
   it('says which providers are available', async () => {
     const off = await request(createTestApp()).get('/api/auth/session');
-    expect(off.body).toEqual({ user: null, providers: { google: false } });
+    expect(off.body).toEqual({ user: null, providers: { google: false, ai: false } });
     expect(off.headers['cache-control']).toBe('no-store');
 
     const on = await request(

@@ -25,6 +25,7 @@ services:
       PUBLIC_APP_URL: http://localhost:5180
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     ports:
       - '4000:4000'
     depends_on:

@@ -1,10 +1,13 @@
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels';
+import { TutorPanel } from '@/features/tutor/TutorPanel';
+import { useTutorAvailable } from '@/features/tutor/tutorStore';
 import { cn } from '@/lib/cn';
 import { ChecksPane } from '../panes/ChecksPane';
 import { EditorPane } from '../panes/EditorPane';
 import { LessonPane } from '../panes/LessonPane';
 import { PreviewPane } from '../panes/PreviewPane';
 import type { ExerciseSession } from '../useExerciseSession';
+import { useWorkspacePrefs } from '../workspacePrefs';
 
 /** A 6px drag target with a 1px line in the middle. */
 function ResizeHandle({ direction }: { direction: 'columns' | 'rows' }) {
@@ -22,8 +25,39 @@ function ResizeHandle({ direction }: { direction: 'columns' | 'rows' }) {
   );
 }
 
-/** Lesson and editor on the left, preview and tests on the right; every split resizes. */
+/**
+ * Lesson and editor on the left, preview and tests on the right; every split
+ * resizes. In practice, the AI tutor can open beside them.
+ */
 export function DesktopWorkspace({ session }: { session: ExerciseSession }) {
+  const tutorAvailable = useTutorAvailable();
+  const tutorOpen = useWorkspacePrefs((state) => state.tutorOpen);
+  const setTutorOpen = useWorkspacePrefs((state) => state.setTutorOpen);
+  const showTutor = tutorAvailable && tutorOpen && session.mode === 'practice';
+
+  return (
+    <div className="flex h-full">
+      <div className="min-w-0 flex-1">
+        <Panels session={session} />
+      </div>
+      {showTutor && (
+        <aside
+          aria-label="Tutor"
+          className="w-[22rem] shrink-0 border-l border-line xl:w-96"
+        >
+          <TutorPanel
+            session={session}
+            onClose={() => {
+              setTutorOpen(false);
+            }}
+          />
+        </aside>
+      )}
+    </div>
+  );
+}
+
+function Panels({ session }: { session: ExerciseSession }) {
   const columns = useDefaultLayout({ id: 'reactprep-columns' });
   const left = useDefaultLayout({ id: 'reactprep-left' });
   const right = useDefaultLayout({ id: 'reactprep-right' });

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, PanelLeft } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PanelLeft, Sparkles } from 'lucide-react';
 import { Link } from 'react-router';
 import { iconButtonStyles } from '@/components/ui/buttonStyles';
 import { IconButton } from '@/components/ui/IconButton';
@@ -44,12 +44,15 @@ interface WorkspaceHeaderProps {
   exercise: Exercise;
   navOpen: boolean;
   onToggleNav: () => void;
+  /** The AI tutor's toggle, when it's offered here. */
+  tutor?: { open: boolean; onToggle: () => void };
 }
 
 export function WorkspaceHeader({
   exercise,
   navOpen,
   onToggleNav,
+  tutor,
 }: WorkspaceHeaderProps) {
   const { previous, next } = neighbours(exercise.id);
   const track = tracks[exercise.track];
@@ -78,6 +81,22 @@ export function WorkspaceHeader({
       >
         Curriculum
       </Link>
+      {tutor && (
+        <button
+          type="button"
+          aria-pressed={tutor.open}
+          onClick={tutor.onToggle}
+          className={cn(
+            'inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors',
+            tutor.open
+              ? 'bg-learn/12 text-learn'
+              : 'text-muted hover:bg-raised hover:text-ink',
+          )}
+        >
+          <Sparkles className="size-4" aria-hidden />
+          Tutor
+        </button>
+      )}
       <StepLink exercise={previous} direction="previous" />
       <StepLink exercise={next} direction="next" />
       <ThemeToggle />

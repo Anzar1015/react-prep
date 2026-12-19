@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { exercisePath, findExercise, neighbours } from '@/content/catalog';
 import { loadExerciseContent, type ExerciseContent } from '@/content/exerciseContent';
 import type { Exercise } from '@/content/types';
+import { useTutorAvailable } from '@/features/tutor/tutorStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ExerciseNav } from './ExerciseNav';
 import { DesktopWorkspace } from './layouts/DesktopWorkspace';
@@ -82,6 +83,9 @@ function Workspace({ exercise }: { exercise: Exercise }) {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const sidebarOpen = useWorkspacePrefs((state) => state.sidebarOpen);
   const toggleSidebar = useWorkspacePrefs((state) => state.toggleSidebar);
+  const tutorOpen = useWorkspacePrefs((state) => state.tutorOpen);
+  const setTutorOpen = useWorkspacePrefs((state) => state.setTutorOpen);
+  const tutorAvailable = useTutorAvailable();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = () => {
     setDrawerOpen(false);
@@ -103,6 +107,17 @@ function Workspace({ exercise }: { exercise: Exercise }) {
             : () => {
                 setDrawerOpen(true);
               }
+        }
+        // Narrow screens have a Tutor tab instead.
+        tutor={
+          isDesktop && tutorAvailable
+            ? {
+                open: tutorOpen,
+                onToggle: () => {
+                  setTutorOpen(!tutorOpen);
+                },
+              }
+            : undefined
         }
       />
       <div className="flex min-h-0 flex-1">

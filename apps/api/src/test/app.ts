@@ -1,5 +1,6 @@
 import { pino } from 'pino';
 import { createApp, type AppDeps } from '../app.ts';
+import type { AiConfig } from '../ai/config.ts';
 import type { AuthConfig } from '../auth/config.ts';
 import { mountApiRoutes } from '../routes.ts';
 
@@ -15,14 +16,14 @@ export const testEnv: AppDeps['env'] = {
 };
 
 /** The whole API, as production builds it, with test settings. */
-export function createTestApp(auth: Partial<AuthConfig> = {}) {
+export function createTestApp(auth: Partial<AuthConfig> = {}, ai?: AiConfig) {
   const config: AuthConfig = { publicAppUrl: APP_URL, secureCookies: false, ...auth };
   return createApp({
     env: testEnv,
     logger: pino({ level: 'silent' }),
     checkDatabase: () => Promise.resolve(true),
     mountRoutes: (api) => {
-      mountApiRoutes(api, config);
+      mountApiRoutes(api, config, ai);
     },
   });
 }

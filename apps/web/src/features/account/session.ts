@@ -13,12 +13,15 @@ interface SessionState {
   user: PublicUser | null;
   /** Whether the server offers Google sign-in. */
   google: boolean;
+  /** Whether the server has the AI tutor configured. Only signed-in learners can use it. */
+  ai: boolean;
 }
 
 export const useSessionStore = create<SessionState>()(() => ({
   status: 'loading',
   user: null,
   google: false,
+  ai: false,
 }));
 
 export function setSignedIn(user: PublicUser) {
@@ -37,6 +40,7 @@ export async function loadSession() {
       status: user ? 'signed-in' : 'signed-out',
       user,
       google: providers.google,
+      ai: providers.ai,
     });
   } catch {
     useSessionStore.setState({ status: 'unavailable', user: null });

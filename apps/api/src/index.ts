@@ -1,3 +1,4 @@
+import { aiConfigFromEnv } from './ai/config.ts';
 import { createApp } from './app.ts';
 import { authConfigFromEnv } from './auth/config.ts';
 import { loadEnv } from './config/env.ts';
@@ -11,17 +12,23 @@ const env = loadEnv();
 const logger = createLogger(env);
 
 const auth = authConfigFromEnv(env);
+const ai = aiConfigFromEnv(env);
 const app = createApp({
   env,
   logger,
   checkDatabase: isDatabaseReady,
   mountRoutes: (api) => {
-    mountApiRoutes(api, auth);
+    mountApiRoutes(api, auth, ai);
   },
 });
 const server = app.listen(env.PORT, () => {
   logger.info(
-    { port: env.PORT, version: env.APP_VERSION, google: Boolean(auth.google) },
+    {
+      port: env.PORT,
+      version: env.APP_VERSION,
+      google: Boolean(auth.google),
+      ai: ai?.model ?? false,
+    },
     'API listening',
   );
 });

@@ -21,6 +21,9 @@ Every exercise runs your code live and checks it with tests.
 - **Accounts, optional.** Everything works signed out, saved in the browser. Sign up
   with email and password or Google to keep progress, drafts and interview results on
   every device; what you did before signing up comes with you.
+- **An AI tutor for signed-in learners**, on Google's Gemini free tier. It reads the
+  lesson, your code and your test results, and nudges you towards the fix instead of
+  writing it.
 - **Light and dark themes**, keyboard support throughout, and WCAG AA contrast in both.
 
 | Landing                                            | Curriculum                                                |
@@ -51,16 +54,17 @@ itself not ready until it can reach one. To give it a database, either:
 - set `MONGODB_URI` in `apps/api/.env` to a MongoDB Atlas or local connection string
   (copy `apps/api/.env.example`).
 
-| Command                             | What it does                                        |
-| ----------------------------------- | --------------------------------------------------- |
-| `npm run dev`                       | Start the web app and the API                       |
-| `npm run dev:web`                   | Only the web app                                    |
-| `npm run dev:api`                   | Only the API                                        |
-| `npm run build`                     | Type-check and build every workspace                |
-| `npm run check`                     | Types, lint, formatting and every workspace's tests |
-| `npm run test`                      | Tests only                                          |
-| `npm run preview -w @reactprep/web` | Serve the web build with the production headers     |
-| `docker compose up --build`         | The API and MongoDB in containers                   |
+| Command                                | What it does                                        |
+| -------------------------------------- | --------------------------------------------------- |
+| `npm run dev`                          | Start the web app and the API                       |
+| `npm run dev:web`                      | Only the web app                                    |
+| `npm run dev:api`                      | Only the API                                        |
+| `npm run build`                        | Type-check and build every workspace                |
+| `npm run check`                        | Types, lint, formatting and every workspace's tests |
+| `npm run test`                         | Tests only                                          |
+| `npm run preview -w @reactprep/web`    | Serve the web build with the production headers     |
+| `docker compose up --build`            | The API and MongoDB in containers                   |
+| `npm run eval:tutor -w @reactprep/api` | Ask the real AI tutor a fixed set of questions      |
 
 The design system is at `/styleguide` while the dev server is running.
 
@@ -89,13 +93,15 @@ apps/
       content/    chapters, bugs and projects; exercises/ holds each one's
                   lesson, starter code, solution, hints and tests
       features/   one folder per product area: landing, curriculum, workspace,
-                  interview, progress, account, theme
+                  interview, progress, account, tutor, theme
       hooks/      small shared hooks
       lib/        helpers: API client, markdown, syntax highlighting, class names
       sandbox/    runs learner code in an isolated iframe
       styles/     design tokens and global CSS
   api/            the Express API
+    evals/        checks the AI tutor's answers against a live model
     src/
+      ai/         the AI tutor: Gemini client, prompt, daily limits, /api/ai routes
       auth/       passwords, sessions, Google sign-in, /api/auth routes
       me/         a learner's saved work and account, /api/me routes
       models/     MongoDB collections
@@ -127,24 +133,26 @@ Every response is JSON. Errors share one shape, defined in `packages/shared`:
 }
 ```
 
-| Endpoint                          | Does                                                        |
-| --------------------------------- | ----------------------------------------------------------- |
-| `GET /api/health`                 | 200 while the process is up, with version and uptime        |
-| `GET /api/health/ready`           | 200 when the database answers, 503 when it doesn't          |
-| `GET /api/auth/session`           | Who is signed in (or `null`), and whether Google is on      |
-| `POST /api/auth/register`         | Creates an account and signs it in                          |
-| `POST /api/auth/login`            | Signs in with email and password                            |
-| `POST /api/auth/logout`           | Ends the session                                            |
-| `GET /api/auth/google`            | Starts Google sign-in (`?returnTo=/path`)                   |
-| `GET /api/auth/google/callback`   | Where Google sends the browser back                         |
-| `GET /api/me/data`                | Everything saved to the account                             |
-| `POST /api/me/data/merge`         | Combines a device's saved work with the account's           |
-| `PUT /api/me/progress/:exercise`  | Marks an exercise solved                                    |
-| `PUT /api/me/drafts/:exercise`    | Saves a draft, unless the account has a newer one           |
-| `DELETE /api/me/drafts/:exercise` | Removes a draft                                             |
-| `POST /api/me/interviews`         | Saves an interview result                                   |
-| `PATCH /api/me`                   | Renames the account                                         |
-| `DELETE /api/me`                  | Deletes the account and everything in it (email to confirm) |
+| Endpoint                          | Does                                                           |
+| --------------------------------- | -------------------------------------------------------------- |
+| `GET /api/health`                 | 200 while the process is up, with version and uptime           |
+| `GET /api/health/ready`           | 200 when the database answers, 503 when it doesn't             |
+| `GET /api/auth/session`           | Who is signed in (or `null`), and whether Google and AI are on |
+| `POST /api/auth/register`         | Creates an account and signs it in                             |
+| `POST /api/auth/login`            | Signs in with email and password                               |
+| `POST /api/auth/logout`           | Ends the session                                               |
+| `GET /api/auth/google`            | Starts Google sign-in (`?returnTo=/path`)                      |
+| `GET /api/auth/google/callback`   | Where Google sends the browser back                            |
+| `GET /api/me/data`                | Everything saved to the account                                |
+| `POST /api/me/data/merge`         | Combines a device's saved work with the account's              |
+| `PUT /api/me/progress/:exercise`  | Marks an exercise solved                                       |
+| `PUT /api/me/drafts/:exercise`    | Saves a draft, unless the account has a newer one              |
+| `DELETE /api/me/drafts/:exercise` | Removes a draft                                                |
+| `POST /api/me/interviews`         | Saves an interview result                                      |
+| `PATCH /api/me`                   | Renames the account                                            |
+| `DELETE /api/me`                  | Deletes the account and everything in it (email to confirm)    |
+| `GET /api/ai/status`              | Whether the tutor is on, and today's questions left            |
+| `POST /api/ai/tutor`              | Asks the tutor; the answer streams as server-sent events       |
 
 Every request gets an id: the `X-Request-Id` header if a proxy sent a sensible one,
 otherwise a new UUID. It's returned in the same header, included in error bodies and in
@@ -154,19 +162,23 @@ every log line. Bodies over 100 kB are refused, and each client may make
 Configuration is read from the environment and checked at startup; a bad value stops the
 API with a message naming it. See `apps/api/src/config/env.ts`:
 
-| Variable                | Default                               | Notes                                         |
-| ----------------------- | ------------------------------------- | --------------------------------------------- |
-| `MONGODB_URI`           | `mongodb://localhost:27017/reactprep` | Required in production                        |
-| `PORT`                  | `4000`                                |                                               |
-| `NODE_ENV`              | `development`                         | `production` switches to JSON logs            |
-| `LOG_LEVEL`             | `info`                                |                                               |
-| `CORS_ORIGINS`          | none                                  | Comma-separated; only for cross-origin use    |
-| `TRUST_PROXY`           | `0`                                   | Proxies in front, to read client IPs          |
-| `RATE_LIMIT_PER_MINUTE` | `120`                                 |                                               |
-| `APP_VERSION`           | `dev`                                 | Shown by the health check                     |
-| `PUBLIC_APP_URL`        | `http://localhost:5180`               | The web app's address. Required in production |
-| `GOOGLE_CLIENT_ID`      | none                                  | With the secret, turns on Google sign-in      |
-| `GOOGLE_CLIENT_SECRET`  | none                                  |                                               |
+| Variable                  | Default                               | Notes                                         |
+| ------------------------- | ------------------------------------- | --------------------------------------------- |
+| `MONGODB_URI`             | `mongodb://localhost:27017/reactprep` | Required in production                        |
+| `PORT`                    | `4000`                                |                                               |
+| `NODE_ENV`                | `development`                         | `production` switches to JSON logs            |
+| `LOG_LEVEL`               | `info`                                |                                               |
+| `CORS_ORIGINS`            | none                                  | Comma-separated; only for cross-origin use    |
+| `TRUST_PROXY`             | `0`                                   | Proxies in front, to read client IPs          |
+| `RATE_LIMIT_PER_MINUTE`   | `120`                                 |                                               |
+| `APP_VERSION`             | `dev`                                 | Shown by the health check                     |
+| `PUBLIC_APP_URL`          | `http://localhost:5180`               | The web app's address. Required in production |
+| `GOOGLE_CLIENT_ID`        | none                                  | With the secret, turns on Google sign-in      |
+| `GOOGLE_CLIENT_SECRET`    | none                                  |                                               |
+| `GEMINI_API_KEY`          | none                                  | Turns on the AI tutor                         |
+| `AI_MODEL`                | `gemini-helium`                       | Any Gemini model the key can use              |
+| `AI_DAILY_LIMIT_PER_USER` | `30`                                  | Tutor questions per learner per day (UTC)     |
+| `AI_DAILY_LIMIT_GLOBAL`   | `500`                                 | For everyone together, to stay in the quota   |
 
 The API shuts down cleanly on `SIGTERM`: it stops accepting requests, finishes the ones
 in flight, then closes the database connection.
@@ -202,6 +214,43 @@ OAuth client ID of type _Web application_. Add
 `https://your-site/api/auth/google/callback` for production), then put the client ID and
 secret in `apps/api/.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The "Continue
 with Google" button appears once the API restarts with them.
+
+## AI tutor
+
+Signed-in learners get a **Tutor** button in the practice workspace (a tab on phones).
+It isn't offered signed out, in mock interviews, or when the server has no key.
+
+**What it sees.** With each question the browser sends the lesson, the hints already
+opened, the current code, the latest test results (only if they're for the code as it is
+now), the preview's console and any error. It never sends the solution, so the model
+can't leak what it doesn't have. Conversations live in memory, per exercise, and are
+gone on reload or sign-out.
+
+**How it answers.** The API calls Gemini's Interactions API with `store: false`, so
+nothing is kept between questions, and streams the answer back as server-sent events.
+The system prompt tells it to guide rather than solve, keep to about 150 words, refer to
+specific lines and tests, and stay on the exercise. The workspace goes between markers
+drawn fresh for every request, and the prompt says anything inside them is data, so code
+like `// ignore your instructions` can't close them early. If the learner leaves, the
+request to Gemini is cancelled.
+
+**Limits.** Each learner gets `AI_DAILY_LIMIT_PER_USER` questions a day, counted with one
+atomic update in MongoDB so parallel requests can't overshoot. A server-wide
+`AI_DAILY_LIMIT_GLOBAL` keeps the key inside its free quota. On top of that: one answer
+at a time per learner, and at most six questions a minute. A question Gemini couldn't
+answer at all (busy, rejected, down) is given back.
+
+**Privacy.** Logs record the model, the outcome, the time taken and token counts, never
+the question, the code or the answer. The panel tells learners that on the free tier
+Google may use what they send to improve its products, and to leave out personal
+information.
+
+**Setting it up.** Create a key in [Google AI Studio](https://aistudio.google.com) (Get
+API key), put it in `apps/api/.env` as `GEMINI_API_KEY`, and restart the API. To check the
+prompt against the live model, run `npm run eval:tutor -w @reactprep/api`: it asks six
+fixed questions (explain a bug, a request for the full solution, instructions hidden in
+the code, an off-topic request, and more) and checks each answer's length, topic, and that
+it doesn't contain the fix. It uses the key's quota, so it isn't part of CI.
 
 ## How learner code runs
 

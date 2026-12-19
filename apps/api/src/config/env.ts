@@ -42,6 +42,14 @@ const envSchema = z
     /** Both, or neither: Google sign-in is offered only when they're set. */
     GOOGLE_CLIENT_ID: optionalString,
     GOOGLE_CLIENT_SECRET: optionalString,
+    /** From Google AI Studio. The AI tutor is offered only when it's set. */
+    GEMINI_API_KEY: optionalString,
+    /** Any Gemini model the key can use; the default is on the free tier. */
+    AI_MODEL: z.string().trim().min(1).default('gemini-helium'),
+    /** Tutor questions each learner may ask per day (UTC). */
+    AI_DAILY_LIMIT_PER_USER: z.coerce.number().int().positive().default(30),
+    /** Tutor questions for everyone together per day, to stay inside the key's quota. */
+    AI_DAILY_LIMIT_GLOBAL: z.coerce.number().int().positive().default(500),
   })
   .refine((env) => Boolean(env.GOOGLE_CLIENT_ID) === Boolean(env.GOOGLE_CLIENT_SECRET), {
     path: ['GOOGLE_CLIENT_SECRET'],

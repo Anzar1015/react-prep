@@ -1,10 +1,19 @@
 import { Fragment, type ReactNode } from 'react';
 
-const inlinePattern = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)\s]+\))/g;
+const inlinePattern =
+  /(`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*[^*\s](?:[^*]*[^*\s])?\*(?![\w*])|\[[^\]]+\]\([^)\s]+\))/g;
 
-/** Renders `code`, **bold** and [links](url) inside a line of text. */
+/** Links go to web pages or this site, never `javascript:` and the like. */
+const isSafeHref = (href: string) => /^(https?:\/\/|\/(?!\/))/.test(href);
+
+/**
+ * Renders `code`, **bold**, *emphasis* and [links](url) inside a line of text.
+ * Also used for the AI tutor's answers, so it builds elements, never HTML.
+ */
 export function renderInlineMarkdown(text: string): ReactNode[] {
+  // With a capturing pattern, split puts the matches at the odd indexes.
   return text.split(inlinePattern).map((part, index) => {
+    if (index % 2 === 0) return <Fragment key={index}>{part}</Fragment>;
     if (part.startsWith('`') && part.endsWith('`') && part.length > 1) {
       return (
         <code
@@ -22,7 +31,12 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
         </strong>
       );
     }
+    if (!part.startsWith('[')) {
+      return <em key={index}>{part.slice(1, -1)}</em>;
+    }
     const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part);
+    if (link?.[2] && !isSafeHref(link[2]))
+      return <Fragment key={index}>{link[1]}</Fragment>;
     if (link) {
       return (
         <a

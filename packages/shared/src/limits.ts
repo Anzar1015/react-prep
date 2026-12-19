@@ -9,3 +9,23 @@ export const LEARNER_LIMITS = {
   completed: 200,
   interviews: 10,
 } as const;
+
+/**
+ * Caps on what one tutor request may carry. The web app trims to these before
+ * sending; the API rejects anything larger.
+ */
+export const TUTOR_LIMITS = {
+  /** Earlier turns of the conversation sent along, the new question included. */
+  messages: 12,
+  messageLength: 2_000,
+  titleLength: 200,
+  briefLength: 12_000,
+  codeLength: LEARNER_LIMITS.codeLength,
+  hints: 10,
+  hintLength: 1_000,
+  tests: 50,
+  testMessageLength: 500,
+  consoleLines: 20,
+  consoleLineLength: 500,
+  errorLength: 2_000,
+} as const;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { aiConfigFromEnv } from '../ai/config.ts';
 import { LOCAL_MONGODB_URI, loadEnv } from './env.ts';
 
 const MONGODB_URI = 'mongodb://localhost:27017/test';
@@ -42,5 +43,16 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ NODE_ENV: 'production' })).toThrow(
       /is required[\s\S]*at MONGODB_URI/,
     );
+  });
+
+  it('turns the AI tutor on only with a key', () => {
+    expect(aiConfigFromEnv(loadEnv({ GEMINI_API_KEY: ' ' }))).toBeUndefined();
+    expect(
+      aiConfigFromEnv(loadEnv({ GEMINI_API_KEY: 'k', AI_DAILY_LIMIT_PER_USER: '5' })),
+    ).toMatchObject({
+      apiKey: 'k',
+      model: 'gemini-helium',
+      limits: { perUser: 5, global: 500 },
+    });
   });
 });

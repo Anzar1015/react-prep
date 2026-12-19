@@ -4,6 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { routes } from '@/app/routes';
 import { findExercise } from '@/content/catalog';
+import { useSessionStore } from '@/features/account/session';
+import { testUser } from '@/test/fakeApi';
 import { createInterview } from './interview';
 import { useInterviewHistory, useInterviewStore } from './interviewStore';
 
@@ -40,7 +42,8 @@ describe('mock interview', () => {
 
   // jsdom has no media queries, so this is the mobile layout: panes in other
   // tabs are hidden, hence `hidden: true`.
-  it('hides hints and the solution', { timeout: 10_000 }, async () => {
+  it('hides hints, the solution and the tutor', { timeout: 10_000 }, async () => {
+    useSessionStore.setState({ status: 'signed-in', user: testUser, ai: true });
     useInterviewStore.setState({ active: createInterview(Date.now(), () => 0) });
     renderAt('/interview/session');
     expect(
@@ -56,6 +59,8 @@ describe('mock interview', () => {
     expect(
       screen.queryByRole('region', { name: /hints/i, hidden: true }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Tutor' })).not.toBeInTheDocument();
+    useSessionStore.setState({ status: 'loading', user: null, ai: false });
   });
 
   it('offers to resume an interview in progress', async () => {

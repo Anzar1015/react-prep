@@ -58,8 +58,11 @@ export const publicUserSchema = z.object({
 
 export const sessionResponseSchema = z.object({
   user: publicUserSchema.nullable(),
-  /** The sign-in methods this server offers besides email and password. */
-  providers: z.object({ google: z.boolean() }),
+  /**
+   * What this server offers beyond email and password: Google sign-in, and
+   * the AI tutor (for signed-in learners).
+   */
+  providers: z.object({ google: z.boolean(), ai: z.boolean() }),
 });
 
 export const authResponseSchema = z.object({ user: publicUserSchema });

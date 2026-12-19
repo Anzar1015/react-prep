@@ -1,6 +1,6 @@
 import type { ApiError as ApiErrorBody } from '@reactprep/shared';
 
-const OFFLINE_MESSAGE =
+export const OFFLINE_MESSAGE =
   'Can’t reach ReactPrep’s server. Check your connection and try again.';
 
 /** A failed API call. `status` is 0 when the server couldn't be reached at all. */
@@ -68,15 +68,27 @@ export async function api<T = void>(
   }
 
   if (response.status === 204) return undefined as T;
+  if (response.ok && isJson(response)) return (await response.json()) as T;
+  throw await responseError(response);
+}
+
+const isJson = (response: Response) =>
+  response.headers.get('content-type')?.includes('application/json') ?? false;
+
+/** The ApiError for a response that isn't the expected answer. */
+export async function responseError(response: Response): Promise<ApiError> {
   // A static host with no API answers /api with the app's HTML, or a proxy error page.
-  if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new ApiError(response.ok ? 0 : response.status, 'unavailable', OFFLINE_MESSAGE);
+  if (!isJson(response)) {
+    return new ApiError(
+      response.ok ? 0 : response.status,
+      'unavailable',
+      OFFLINE_MESSAGE,
+    );
   }
-  const data: unknown = await response.json();
-  if (response.ok) return data as T;
+  const data: unknown = await response.json().catch(() => null);
   if (isErrorBody(data)) {
     const { code, message, issues } = data.error;
-    throw new ApiError(response.status, code, message, issues);
+    return new ApiError(response.status, code, message, issues);
   }
-  throw new ApiError(response.status, 'internal', 'Something went wrong.');
+  return new ApiError(response.status, 'internal', 'Something went wrong.');
 }

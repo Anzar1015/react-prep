@@ -1,7 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { useSessionStore } from '@/features/account/session';
+import { fakeApi, testUser } from '@/test/fakeApi';
 import { routes } from './routes';
 
 function renderAt(path: string) {
@@ -47,5 +49,48 @@ describe('practice workspace', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /show hint 1 of/i })).toBeVisible();
+  });
+});
+
+describe('AI tutor in the workspace', () => {
+  afterEach(() => {
+    useSessionStore.setState({ status: 'loading', user: null, ai: false });
+  });
+
+  async function openExercise() {
+    fakeApi({
+      'GET /api/ai/status': () => ({ enabled: true, limit: 30, remaining: 30 }),
+    });
+    renderAt('/learn/state');
+    await screen.findByRole(
+      'button',
+      { name: 'Solution', hidden: true },
+      { timeout: 5000 },
+    );
+  }
+
+  it('is offered to signed-in learners', { timeout: 10_000 }, async () => {
+    useSessionStore.setState({ status: 'signed-in', user: testUser, ai: true });
+    await openExercise();
+    await userEvent.click(screen.getByRole('tab', { name: 'Tutor' }));
+    expect(
+      screen.getByRole('textbox', { name: 'Ask the tutor about this exercise' }),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ['signed-out learners', 'signed-out', true],
+    ['everyone when the server has no AI', 'signed-in', false],
+  ] as const)('is hidden from %s', { timeout: 10_000 }, async (_, status, ai) => {
+    useSessionStore.setState({
+      status,
+      user: status === 'signed-in' ? testUser : null,
+      ai,
+    });
+    await openExercise();
+    expect(screen.queryByRole('tab', { name: 'Tutor' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: /ask the tutor/i, hidden: true }),
+    ).not.toBeInTheDocument();
   });
 });

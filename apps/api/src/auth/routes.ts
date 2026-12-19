@@ -38,7 +38,8 @@ export function safeReturnTo(value: unknown) {
     : '/learn';
 }
 
-export function authRouter(config: AuthConfig) {
+/** `offers.ai`: whether the AI tutor is configured, which the session reports. */
+export function authRouter(config: AuthConfig, offers: { ai: boolean } = { ai: false }) {
   const router = Router();
 
   // Slows down password guessing. Successful sign-ins don't count.
@@ -68,7 +69,7 @@ export function authRouter(config: AuthConfig) {
     const auth = currentAuth(req);
     const body: SessionResponse = {
       user: auth ? toPublicUser(auth.user) : null,
-      providers: { google: Boolean(config.google) },
+      providers: { google: Boolean(config.google), ai: offers.ai },
     };
     res.set('Cache-Control', 'no-store').json(body);
   });
