@@ -22,6 +22,7 @@
   --color-interview: var(--interview);
   --color-project: var(--project);
   --color-success: var(--success);
+  --color-danger: var(--danger);
 
   --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;

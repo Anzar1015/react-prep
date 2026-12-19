@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { loadEnv } from 'vite';
+import { defaultClientConditions, loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { preloadFonts } from './plugins/preloadFonts.ts';
 import { sandboxRuntime } from './plugins/sandboxRuntime.ts';
@@ -35,11 +35,14 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     resolve: {
+      // Read @reactprep/shared from its TypeScript source: no build step in between.
+      conditions: ['source', ...defaultClientConditions],
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
+    // Fixed ports, because the API trusts this origin and Google redirects to it.
+    server: { port: 5180, strictPort: true, proxy: api },
     // The same headers the hosting config sets, so `npm run preview` behaves like production.
-    server: { proxy: api },
-    preview: { headers: securityHeaders, proxy: api },
+    preview: { port: 4180, strictPort: true, headers: securityHeaders, proxy: api },
     build: {
       // The code editor chunk (CodeMirror) is about 510 kB. It loads only on
       // exercise pages, after the page itself, so the default warning is noise.

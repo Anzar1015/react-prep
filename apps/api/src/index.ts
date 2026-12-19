@@ -1,16 +1,29 @@
 import { createApp } from './app.ts';
+import { authConfigFromEnv } from './auth/config.ts';
 import { loadEnv } from './config/env.ts';
 import { createLogger } from './config/logger.ts';
 import { connectWithRetry, disconnectDatabase, isDatabaseReady } from './db/mongo.ts';
+import { mountApiRoutes } from './routes.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 const env = loadEnv();
 const logger = createLogger(env);
 
-const app = createApp({ env, logger, checkDatabase: isDatabaseReady });
+const auth = authConfigFromEnv(env);
+const app = createApp({
+  env,
+  logger,
+  checkDatabase: isDatabaseReady,
+  mountRoutes: (api) => {
+    mountApiRoutes(api, auth);
+  },
+});
 const server = app.listen(env.PORT, () => {
-  logger.info({ port: env.PORT, version: env.APP_VERSION }, 'API listening');
+  logger.info(
+    { port: env.PORT, version: env.APP_VERSION, google: Boolean(auth.google) },
+    'API listening',
+  );
 });
 
 const stopConnecting = new AbortController();

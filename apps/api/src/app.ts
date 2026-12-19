@@ -7,18 +7,30 @@ import { pinoHttp } from 'pino-http';
 import type { Env } from './config/env.ts';
 import type { Logger } from './config/logger.ts';
 import { errorHandler, HttpError, notFound } from './http/errors.ts';
+import { sameOriginWrites } from './http/origin.ts';
 import { healthRouter } from './routes/health.ts';
 
 export interface AppDeps {
   env: Pick<
     Env,
-    'CORS_ORIGINS' | 'TRUST_PROXY' | 'RATE_LIMIT_PER_MINUTE' | 'APP_VERSION'
+    | 'NODE_ENV'
+    | 'CORS_ORIGINS'
+    | 'TRUST_PROXY'
+    | 'RATE_LIMIT_PER_MINUTE'
+    | 'APP_VERSION'
+    | 'PUBLIC_APP_URL'
   >;
   logger: Logger;
   checkDatabase: () => Promise<boolean>;
   /** Adds routes under /api, after the shared middleware. */
   mountRoutes?: (api: Router) => void;
 }
+
+/** The web app's `npm run preview` server, allowed to write outside production. */
+export const LOCAL_PREVIEW_URL = 'http://localhost:4180';
+
+/** Routes that take more than the usual 100 kB: a whole device's saved work. */
+const LARGE_BODY_PATHS = new Set(['/api/me/data/merge']);
 
 /** A request id from a trusted proxy, if it looks like one. */
 const REQUEST_ID = /^[\w.-]{1,100}$/;
@@ -60,7 +72,18 @@ export function createApp({ env, logger, checkDatabase, mountRoutes }: AppDeps) 
   if (env.CORS_ORIGINS.length > 0) {
     app.use(cors({ origin: env.CORS_ORIGINS, credentials: true }));
   }
-  app.use(express.json({ limit: '100kb' }));
+  app.use(
+    sameOriginWrites([
+      env.PUBLIC_APP_URL,
+      ...env.CORS_ORIGINS,
+      ...(env.NODE_ENV === 'production' ? [] : [LOCAL_PREVIEW_URL]),
+    ]),
+  );
+  const json = express.json({ limit: '100kb' });
+  const largeJson = express.json({ limit: '2mb' });
+  app.use((req, res, next) => {
+    (LARGE_BODY_PATHS.has(req.path) ? largeJson : json)(req, res, next);
+  });
 
   const api = Router();
   // Before the rate limit: hosts poll these constantly.

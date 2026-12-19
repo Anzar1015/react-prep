@@ -2,6 +2,13 @@ import mongoose from 'mongoose';
 import type { Logger } from '../config/logger.ts';
 
 mongoose.set('strictQuery', true);
+// While the database is unreachable, give up on a query after two seconds (the
+// API answers 503) instead of the default ten.
+mongoose.set('bufferTimeoutMS', 2000);
+
+/** A write that broke a unique index, such as a second account for one email. */
+export const isDuplicateKey = (error: unknown) =>
+  error instanceof mongoose.mongo.MongoServerError && error.code === 11000;
 
 export async function connectDatabase(uri: string) {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });

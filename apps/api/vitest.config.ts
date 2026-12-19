@@ -7,7 +7,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     restoreMocks: true,
-    // The first run downloads a MongoDB binary for the database tests.
+    // Starts the MongoDB the database tests share. The first run downloads it.
+    globalSetup: './src/test/globalSetup.ts',
     hookTimeout: 120_000,
   },
 });

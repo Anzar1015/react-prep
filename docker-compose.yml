@@ -21,6 +21,10 @@ services:
       MONGODB_URI: mongodb://mongo:27017/reactprep
       PORT: '4000'
       LOG_LEVEL: info
+      # The web app, running outside Docker with `npm run dev:web`.
+      PUBLIC_APP_URL: http://localhost:5180
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     ports:
       - '4000:4000'
     depends_on:

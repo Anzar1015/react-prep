@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import { IconButton } from '@/components/ui/IconButton';
 import { Logo } from '@/components/ui/Logo';
+import { AccountLink } from '@/features/account/AccountLink';
 import { ThemeToggle } from '@/features/theme/ThemeToggle';
 import { Container } from './Container';
 import { HeaderLinks } from './HeaderLinks';
@@ -45,6 +46,9 @@ export function SiteHeader() {
             <HeaderLinks />
           </nav>
           <ThemeToggle />
+          <div className="hidden items-center md:flex">
+            <AccountLink variant="header" />
+          </div>
           <ButtonLink to="/learn" size="sm" className="ml-2 hidden md:inline-flex">
             Start learning
           </ButtonLink>
@@ -73,6 +77,7 @@ export function SiteHeader() {
       >
         <Container className="flex flex-col gap-1 py-3">
           <HeaderLinks onNavigate={closeMenu} />
+          <AccountLink variant="menu" onNavigate={closeMenu} />
           <ButtonLink to="/learn" className="mt-2" onClick={closeMenu}>
             Start learning
           </ButtonLink>

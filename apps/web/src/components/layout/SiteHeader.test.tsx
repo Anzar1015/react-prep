@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
+import { useSessionStore } from '@/features/account/session';
+import { testUser } from '@/test/fakeApi';
 import { SiteHeader } from './SiteHeader';
 
 it('opens the mobile menu and closes it with Escape or a link', async () => {
@@ -27,4 +29,43 @@ it('opens the mobile menu and closes it with Escape or a link', async () => {
     }),
   );
   expect(menu()).not.toBeInTheDocument();
+});
+
+afterEach(() => {
+  useSessionStore.setState({ status: 'loading', user: null });
+});
+
+it('offers to sign in, or links to the account', () => {
+  useSessionStore.setState({ status: 'signed-out', user: null });
+  const { unmount } = render(
+    <MemoryRouter initialEntries={['/learn']}>
+      <SiteHeader />
+    </MemoryRouter>,
+  );
+  expect(
+    screen.getAllByRole('link', { name: 'Sign in', hidden: true })[0],
+  ).toHaveAttribute('href', '/signin?returnTo=%2Flearn');
+  unmount();
+
+  useSessionStore.setState({ status: 'signed-in', user: testUser });
+  render(
+    <MemoryRouter>
+      <SiteHeader />
+    </MemoryRouter>,
+  );
+  expect(
+    screen.getByRole('link', { name: 'Your account (Ada Lovelace)' }),
+  ).toHaveTextContent('AL');
+});
+
+it('shows no account controls when there is no server', () => {
+  useSessionStore.setState({ status: 'unavailable', user: null });
+  render(
+    <MemoryRouter>
+      <SiteHeader />
+    </MemoryRouter>,
+  );
+  expect(
+    screen.queryByRole('link', { name: /sign in|your account/i, hidden: true }),
+  ).toBeNull();
 });

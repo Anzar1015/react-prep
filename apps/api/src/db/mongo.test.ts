@@ -1,19 +1,11 @@
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import { pino } from 'pino';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, inject, it } from 'vitest';
 import { connectWithRetry, disconnectDatabase, isDatabaseReady } from './mongo.ts';
 
-// A real, throwaway MongoDB: the first run downloads its binary.
-let mongo: MongoMemoryServer | undefined;
-
-beforeAll(async () => {
-  // The first start can be slow while antivirus scans the binary.
-  mongo = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
-});
+const logger = pino({ level: 'silent' });
 
 afterAll(async () => {
   await disconnectDatabase();
-  await mongo?.stop();
 });
 
 describe('database connection', () => {
@@ -22,12 +14,7 @@ describe('database connection', () => {
   });
 
   it('connects, reports ready, and stops being ready after disconnecting', async () => {
-    if (!mongo) throw new Error('MongoDB did not start');
-    await connectWithRetry(
-      mongo.getUri(),
-      pino({ level: 'silent' }),
-      new AbortController().signal,
-    );
+    await connectWithRetry(inject('mongoUri'), logger, new AbortController().signal);
     expect(await isDatabaseReady()).toBe(true);
     await disconnectDatabase();
     expect(await isDatabaseReady()).toBe(false);
@@ -37,7 +24,7 @@ describe('database connection', () => {
     const stop = new AbortController();
     const attempt = connectWithRetry(
       'mongodb://127.0.0.1:1/unreachable',
-      pino({ level: 'silent' }),
+      logger,
       stop.signal,
     );
     setTimeout(() => stop.abort(), 6000);

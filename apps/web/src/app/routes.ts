@@ -66,6 +66,24 @@ export const routes: RouteObject[] = [
                 .InterviewResultsPage,
             }),
           },
+          {
+            path: 'signin',
+            lazy: async () => ({
+              Component: (await import('@/features/account/AuthPage')).SignInPage,
+            }),
+          },
+          {
+            path: 'signup',
+            lazy: async () => ({
+              Component: (await import('@/features/account/AuthPage')).SignUpPage,
+            }),
+          },
+          {
+            path: 'account',
+            lazy: async () => ({
+              Component: (await import('@/features/account/AccountPage')).AccountPage,
+            }),
+          },
           ...devRoutes,
           { path: '*', Component: NotFoundPage },
         ],

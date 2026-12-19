@@ -7,6 +7,8 @@ import { createApp, type AppDeps } from './app.ts';
 import { parseInput } from './http/validate.ts';
 
 const env: AppDeps['env'] = {
+  NODE_ENV: 'test',
+  PUBLIC_APP_URL: 'http://app.test',
   CORS_ORIGINS: [],
   TRUST_PROXY: 0,
   RATE_LIMIT_PER_MINUTE: 1000,

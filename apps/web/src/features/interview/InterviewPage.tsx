@@ -9,6 +9,7 @@ import { budgetRange, formatClock, formatDuration, solvedCount } from './intervi
 import { useInterviewHistory, useInterviewStore } from './interviewStore';
 import { INTERVIEW_SESSION_PATH, resultPath } from './paths';
 import { PageMeta } from '@/components/layout/PageMeta';
+import { useSessionStore } from '@/features/account/session';
 
 const range = budgetRange();
 
@@ -61,6 +62,7 @@ function ActiveInterviewCard() {
 
 function PastResults() {
   const results = useInterviewHistory((state) => state.results);
+  const signedIn = useSessionStore((state) => state.status === 'signed-in');
   if (results.length === 0) return null;
 
   return (
@@ -69,7 +71,10 @@ function PastResults() {
         <History className="size-6 text-faint" aria-hidden />
         Your past interviews
       </h2>
-      <p className="mt-1 text-muted">Kept on this device. The latest ten are listed.</p>
+      <p className="mt-1 text-muted">
+        {signedIn ? 'Saved to your account.' : 'Kept on this device.'} The latest ten are
+        listed.
+      </p>
       <ul className="mt-6 divide-y divide-line rounded-xl border border-line bg-surface">
         {results.map((result) => (
           <li key={result.id}>

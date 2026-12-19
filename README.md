@@ -18,8 +18,9 @@ Every exercise runs your code live and checks it with tests.
   hints and a results page at the end.
 - **A real workspace**: CodeMirror editor, live preview, test results, console output, and
   panes you can resize. Phones get a tabbed layout.
-- **Progress and drafts saved in the browser.** No account needed. An API (Express and
-  MongoDB) is in place for accounts and AI features, which are being built on top of it.
+- **Accounts, optional.** Everything works signed out, saved in the browser. Sign up
+  with email and password or Google to keep progress, drafts and interview results on
+  every device; what you did before signing up comes with you.
 - **Light and dark themes**, keyboard support throughout, and WCAG AA contrast in both.
 
 | Landing                                            | Curriculum                                                |
@@ -39,7 +40,7 @@ npm install
 npm run dev
 ```
 
-This starts the web app (Vite, http://localhost:5173) and the API (http://localhost:4000)
+This starts the web app (Vite, http://localhost:5180) and the API (http://localhost:4000)
 together. The dev server forwards `/api` to the API, so the browser only ever talks to
 one origin.
 
@@ -88,20 +89,24 @@ apps/
       content/    chapters, bugs and projects; exercises/ holds each one's
                   lesson, starter code, solution, hints and tests
       features/   one folder per product area: landing, curriculum, workspace,
-                  interview, progress, theme
+                  interview, progress, account, theme
       hooks/      small shared hooks
-      lib/        helpers: markdown, syntax highlighting, class names
+      lib/        helpers: API client, markdown, syntax highlighting, class names
       sandbox/    runs learner code in an isolated iframe
       styles/     design tokens and global CSS
   api/            the Express API
     src/
+      auth/       passwords, sessions, Google sign-in, /api/auth routes
+      me/         a learner's saved work and account, /api/me routes
+      models/     MongoDB collections
       config/     environment (checked at startup) and logging
       db/         MongoDB connection, with retries
-      http/       error responses and request validation
-      routes/     endpoints
+      http/       errors, validation and the cross-site check
+      routes/     health checks
 packages/
-  shared/         types and Zod schemas used by both apps, such as the API's
-                  error format
+  shared/         Zod schemas and types used by both apps: the API's error
+                  format, sign-up rules, saved work. The web app validates
+                  forms with the same schemas the API does
 ```
 
 During development the apps import `@reactprep/shared` straight from its TypeScript
@@ -122,10 +127,24 @@ Every response is JSON. Errors share one shape, defined in `packages/shared`:
 }
 ```
 
-| Endpoint                | Answers                                                   |
-| ----------------------- | --------------------------------------------------------- |
-| `GET /api/health`       | 200 while the process is up, with its version and uptime  |
-| `GET /api/health/ready` | 200 when the database answers a ping, 503 when it doesn't |
+| Endpoint                          | Does                                                        |
+| --------------------------------- | ----------------------------------------------------------- |
+| `GET /api/health`                 | 200 while the process is up, with version and uptime        |
+| `GET /api/health/ready`           | 200 when the database answers, 503 when it doesn't          |
+| `GET /api/auth/session`           | Who is signed in (or `null`), and whether Google is on      |
+| `POST /api/auth/register`         | Creates an account and signs it in                          |
+| `POST /api/auth/login`            | Signs in with email and password                            |
+| `POST /api/auth/logout`           | Ends the session                                            |
+| `GET /api/auth/google`            | Starts Google sign-in (`?returnTo=/path`)                   |
+| `GET /api/auth/google/callback`   | Where Google sends the browser back                         |
+| `GET /api/me/data`                | Everything saved to the account                             |
+| `POST /api/me/data/merge`         | Combines a device's saved work with the account's           |
+| `PUT /api/me/progress/:exercise`  | Marks an exercise solved                                    |
+| `PUT /api/me/drafts/:exercise`    | Saves a draft, unless the account has a newer one           |
+| `DELETE /api/me/drafts/:exercise` | Removes a draft                                             |
+| `POST /api/me/interviews`         | Saves an interview result                                   |
+| `PATCH /api/me`                   | Renames the account                                         |
+| `DELETE /api/me`                  | Deletes the account and everything in it (email to confirm) |
 
 Every request gets an id: the `X-Request-Id` header if a proxy sent a sensible one,
 otherwise a new UUID. It's returned in the same header, included in error bodies and in
@@ -135,19 +154,54 @@ every log line. Bodies over 100 kB are refused, and each client may make
 Configuration is read from the environment and checked at startup; a bad value stops the
 API with a message naming it. See `apps/api/src/config/env.ts`:
 
-| Variable                | Default                               | Notes                                      |
-| ----------------------- | ------------------------------------- | ------------------------------------------ |
-| `MONGODB_URI`           | `mongodb://localhost:27017/reactprep` | Required in production                     |
-| `PORT`                  | `4000`                                |                                            |
-| `NODE_ENV`              | `development`                         | `production` switches to JSON logs         |
-| `LOG_LEVEL`             | `info`                                |                                            |
-| `CORS_ORIGINS`          | none                                  | Comma-separated; only for cross-origin use |
-| `TRUST_PROXY`           | `0`                                   | Proxies in front, to read client IPs       |
-| `RATE_LIMIT_PER_MINUTE` | `120`                                 |                                            |
-| `APP_VERSION`           | `dev`                                 | Shown by the health check                  |
+| Variable                | Default                               | Notes                                         |
+| ----------------------- | ------------------------------------- | --------------------------------------------- |
+| `MONGODB_URI`           | `mongodb://localhost:27017/reactprep` | Required in production                        |
+| `PORT`                  | `4000`                                |                                               |
+| `NODE_ENV`              | `development`                         | `production` switches to JSON logs            |
+| `LOG_LEVEL`             | `info`                                |                                               |
+| `CORS_ORIGINS`          | none                                  | Comma-separated; only for cross-origin use    |
+| `TRUST_PROXY`           | `0`                                   | Proxies in front, to read client IPs          |
+| `RATE_LIMIT_PER_MINUTE` | `120`                                 |                                               |
+| `APP_VERSION`           | `dev`                                 | Shown by the health check                     |
+| `PUBLIC_APP_URL`        | `http://localhost:5180`               | The web app's address. Required in production |
+| `GOOGLE_CLIENT_ID`      | none                                  | With the secret, turns on Google sign-in      |
+| `GOOGLE_CLIENT_SECRET`  | none                                  |                                               |
 
 The API shuts down cleanly on `SIGTERM`: it stops accepting requests, finishes the ones
 in flight, then closes the database connection.
+
+## Accounts and sync
+
+**Sessions.** Signing in sets a random token in an `HttpOnly`, `SameSite=Lax` cookie
+(`__Host-` prefixed and `Secure` over HTTPS). MongoDB keeps only its SHA-256 hash, and
+deletes sessions when they expire after 30 days; using a session in its second half
+renews it. Every sign-in starts a fresh session. The browser reaches the API through
+the web app's own `/api`, so the cookie is first-party and there's no CORS.
+
+**Passwords** are hashed with scrypt (Node's built-in, settings stored with each hash).
+Unknown emails take as long as wrong passwords and get the same answer, failed attempts
+are limited to 10 per 15 minutes, and writes from other sites are refused (an `Origin`
+check on top of SameSite).
+
+**Google** sign-in is OpenID Connect's authorization code flow with PKCE, a `state`
+check and a nonce, handled by the server: there's no Google script on the page. An email
+that already has a password account isn't linked to a Google sign-in automatically,
+because without email verification whoever registered the address first may not own it.
+
+**Sync.** The browser keeps working from localStorage, signed in or not. On sign-in it
+merges with the account: solved stays solved, every interview is kept, and for each draft
+the latest edit wins. After that, each change is sent as it happens (drafts once typing
+pauses), and if the server can't be reached the app merges again when it's back. Signing
+out clears the browser, but only once the account has everything.
+
+**Setting up Google sign-in.** In the
+[Google Cloud console](https://console.cloud.google.com/apis/credentials), create an
+OAuth client ID of type _Web application_. Add
+`http://localhost:5180/api/auth/google/callback` as an authorized redirect URI (and
+`https://your-site/api/auth/google/callback` for production), then put the client ID and
+secret in `apps/api/.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The "Continue
+with Google" button appears once the API restarts with them.
 
 ## How learner code runs
 
@@ -227,7 +281,8 @@ a non-root user, with a health check). Build it from the repository root:
 
 ```bash
 docker build -f apps/api/Dockerfile -t reactprep-api .
-docker run -p 4000:4000 -e MONGODB_URI="mongodb+srv://…" reactprep-api
+docker run -p 4000:4000 \
+  -e MONGODB_URI="mongodb+srv://…" -e PUBLIC_APP_URL="https://your-site" reactprep-api
 ```
 
 Any host that runs containers will do. Point the readiness check at `/api/health/ready`.

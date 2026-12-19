@@ -9,6 +9,11 @@
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./limits": {
+      "source": "./src/limits.ts",
+      "types": "./dist/limits.d.ts",
+      "default": "./dist/limits.js"
     }
   },
   "scripts": {
@@ -20,5 +25,6 @@
   },
   "devDependencies": {
     "vitest": "^5.1.2"
-  }
+  },
+  "sideEffects": false
 }

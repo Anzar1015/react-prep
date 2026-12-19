@@ -4,7 +4,10 @@ import { z } from 'zod';
 export const apiErrorCodes = [
   'bad_request',
   'validation_failed',
+  'unauthorized',
+  'forbidden',
   'not_found',
+  'conflict',
   'payload_too_large',
   'rate_limited',
   'unavailable',

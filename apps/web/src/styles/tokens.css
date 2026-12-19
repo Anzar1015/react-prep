@@ -23,6 +23,7 @@
   --interview: #bd1e59;
   --project: #a34700;
   --success: #106b3a;
+  --danger: #bd1e59;
 }
 
 [data-theme='dark'] {
@@ -42,4 +43,5 @@
   --interview: #ff7fa8;
   --project: #f2b84b;
   --success: #5fd398;
+  --danger: #ff7fa8;
 }

@@ -15,7 +15,7 @@ export function SiteFooter() {
         <div>
           <Logo />
           <p className="mt-3 text-sm text-muted">
-            Your progress stays in this browser. There is no account to create.
+            Your progress is saved in this browser. Sign in to keep it on every device.
           </p>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
