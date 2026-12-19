@@ -6,63 +6,34 @@
   "engines": {
     "node": ">=22.12"
   },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview",
+    "dev": "concurrently -n api,web -c magenta,cyan \"npm run dev -w @reactprep/api\" \"npm run dev -w @reactprep/web\"",
+    "dev:web": "npm run dev -w @reactprep/web",
+    "dev:api": "npm run dev -w @reactprep/api",
+    "build": "npm run build -w @reactprep/shared && tsc -b && npm run build -w @reactprep/api && npm run build -w @reactprep/web",
     "typecheck": "tsc -b",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "npm run test --workspaces --if-present",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test"
-  },
-  "dependencies": {
-    "@codemirror/commands": "^6.11.2",
-    "@codemirror/lang-javascript": "^6.2.5",
-    "@codemirror/language": "^6.13.1",
-    "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.3",
-    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
-    "@fontsource-variable/fira-code": "^5.3.1",
-    "@fontsource-variable/hanken-grotesk": "^5.3.1",
-    "@lezer/highlight": "^1.2.5",
-    "clsx": "^2.1.1",
-    "codemirror": "^6.0.2",
-    "lucide-react": "^1.94.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-resizable-panels": "^4.27.5",
-    "react-router": "^8.5.5",
-    "sucrase": "^3.35.1",
-    "tailwind-merge": "^3.7.3",
-    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@tailwindcss/vite": "^4.3.5",
-    "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "^8.0.0",
-    "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.15",
-    "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
-    "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "tailwindcss": "^4.3.5",
     "typescript": "~6.0",
     "typescript-eslint": "^8.76.0",
-    "vite": "^8.4.4",
-    "vitest": "^5.1.2"
+    "concurrently": "^10.1.0"
   }
 }

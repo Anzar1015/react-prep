@@ -23,12 +23,36 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Types, lint, formatting and tests, including every exercise's solution
-      # and starter running through the real sandbox.
+      # The API's database tests start a real MongoDB; keep its download.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: mongodb-binaries-${{ runner.os }}-
+      # Types, lint, formatting and tests for every workspace, including each
+      # exercise's solution and starter running through the real sandbox.
       - run: npm run check
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
-          name: dist
-          path: dist
+          name: web-dist
+          path: apps/web/dist
           retention-days: 7
+
+  api-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the API image
+        run: docker build -f apps/api/Dockerfile -t reactprep-api .
+      - name: Start it and wait for the health check
+        run: |
+          docker run -d --name api -p 4000:4000 \
+            -e MONGODB_URI=mongodb://127.0.0.1:27017/reactprep reactprep-api
+          for i in $(seq 1 20); do
+            curl -fsS http://localhost:4000/api/health && exit 0
+            sleep 1
+          done
+          docker logs api
+          exit 1

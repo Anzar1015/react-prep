@@ -18,7 +18,8 @@ Every exercise runs your code live and checks it with tests.
   hints and a results page at the end.
 - **A real workspace**: CodeMirror editor, live preview, test results, console output, and
   panes you can resize. Phones get a tabbed layout.
-- **Progress and drafts saved in the browser.** There's no account and no server.
+- **Progress and drafts saved in the browser.** No account needed. An API (Express and
+  MongoDB) is in place for accounts and AI features, which are being built on top of it.
 - **Light and dark themes**, keyboard support throughout, and WCAG AA contrast in both.
 
 | Landing                                            | Curriculum                                                |
@@ -38,38 +39,115 @@ npm install
 npm run dev
 ```
 
-| Command           | What it does                                            |
-| ----------------- | ------------------------------------------------------- |
-| `npm run dev`     | Start the dev server                                    |
-| `npm run build`   | Type-check and build for production into `dist/`        |
-| `npm run preview` | Serve the production build, with the production headers |
-| `npm run check`   | Types, lint, formatting and every test                  |
-| `npm run test`    | Tests only (`npm run test:watch` to keep them running)  |
+This starts the web app (Vite, http://localhost:5173) and the API (http://localhost:4000)
+together. The dev server forwards `/api` to the API, so the browser only ever talks to
+one origin.
+
+The web app works without the API. The API runs without a database too, and reports
+itself not ready until it can reach one. To give it a database, either:
+
+- run `docker compose up -d mongo` (MongoDB 8 in Docker, with a named volume), or
+- set `MONGODB_URI` in `apps/api/.env` to a MongoDB Atlas or local connection string
+  (copy `apps/api/.env.example`).
+
+| Command                             | What it does                                        |
+| ----------------------------------- | --------------------------------------------------- |
+| `npm run dev`                       | Start the web app and the API                       |
+| `npm run dev:web`                   | Only the web app                                    |
+| `npm run dev:api`                   | Only the API                                        |
+| `npm run build`                     | Type-check and build every workspace                |
+| `npm run check`                     | Types, lint, formatting and every workspace's tests |
+| `npm run test`                      | Tests only                                          |
+| `npm run preview -w @reactprep/web` | Serve the web build with the production headers     |
+| `docker compose up --build`         | The API and MongoDB in containers                   |
 
 The design system is at `/styleguide` while the dev server is running.
 
 ## Tech stack
 
-React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router 8 (data router with lazy
-routes), Zustand, CodeMirror 6, react-resizable-panels, Sucrase (in the sandbox), Vitest
-with Testing Library, ESLint with the React Compiler and jsx-a11y rules, and Prettier.
+**Web:** React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router 8 (data router with
+lazy routes), Zustand, CodeMirror 6, react-resizable-panels, Sucrase (in the sandbox),
+Vitest with Testing Library.
+
+**API:** Node, Express 5, MongoDB with Mongoose, Zod for configuration and request
+validation, Helmet, rate limiting, Pino structured logs, Vitest with Supertest and a real
+in-memory MongoDB.
+
+**Shared:** npm workspaces, TypeScript project references, ESLint (React Compiler and
+jsx-a11y rules for the web app), Prettier, Docker, GitHub Actions.
 
 ## Structure
 
 ```
-plugins/        Vite plugins: sandbox bundle, fonts, CSP, robots and sitemap
-src/
-  app/          routes, error handling, 404
-  components/   shared UI (ui/) and page layout (layout/)
-  content/      chapters, bugs and projects; exercises/ holds each one's
-                lesson, starter code, solution, hints and tests
-  features/     one folder per product area: landing, curriculum, workspace,
-                interview, progress, theme
-  hooks/        small shared hooks
-  lib/          helpers: markdown, syntax highlighting, class names
-  sandbox/      runs learner code in an isolated iframe
-  styles/       design tokens and global CSS
+apps/
+  web/            the React app
+    plugins/      Vite plugins: sandbox bundle, fonts, CSP, robots and sitemap
+    src/
+      app/        routes, error handling, 404
+      components/ shared UI (ui/) and page layout (layout/)
+      content/    chapters, bugs and projects; exercises/ holds each one's
+                  lesson, starter code, solution, hints and tests
+      features/   one folder per product area: landing, curriculum, workspace,
+                  interview, progress, theme
+      hooks/      small shared hooks
+      lib/        helpers: markdown, syntax highlighting, class names
+      sandbox/    runs learner code in an isolated iframe
+      styles/     design tokens and global CSS
+  api/            the Express API
+    src/
+      config/     environment (checked at startup) and logging
+      db/         MongoDB connection, with retries
+      http/       error responses and request validation
+      routes/     endpoints
+packages/
+  shared/         types and Zod schemas used by both apps, such as the API's
+                  error format
 ```
+
+During development the apps import `@reactprep/shared` straight from its TypeScript
+source; builds use its compiled output.
+
+## API
+
+Every response is JSON. Errors share one shape, defined in `packages/shared`:
+
+```json
+{
+  "error": {
+    "code": "validation_failed",
+    "message": "…",
+    "issues": [{ "path": "email", "message": "…" }],
+    "requestId": "…"
+  }
+}
+```
+
+| Endpoint                | Answers                                                   |
+| ----------------------- | --------------------------------------------------------- |
+| `GET /api/health`       | 200 while the process is up, with its version and uptime  |
+| `GET /api/health/ready` | 200 when the database answers a ping, 503 when it doesn't |
+
+Every request gets an id: the `X-Request-Id` header if a proxy sent a sensible one,
+otherwise a new UUID. It's returned in the same header, included in error bodies and in
+every log line. Bodies over 100 kB are refused, and each client may make
+`RATE_LIMIT_PER_MINUTE` requests a minute (health checks don't count).
+
+Configuration is read from the environment and checked at startup; a bad value stops the
+API with a message naming it. See `apps/api/src/config/env.ts`:
+
+| Variable                | Default                               | Notes                                      |
+| ----------------------- | ------------------------------------- | ------------------------------------------ |
+| `MONGODB_URI`           | `mongodb://localhost:27017/reactprep` | Required in production                     |
+| `PORT`                  | `4000`                                |                                            |
+| `NODE_ENV`              | `development`                         | `production` switches to JSON logs         |
+| `LOG_LEVEL`             | `info`                                |                                            |
+| `CORS_ORIGINS`          | none                                  | Comma-separated; only for cross-origin use |
+| `TRUST_PROXY`           | `0`                                   | Proxies in front, to read client IPs       |
+| `RATE_LIMIT_PER_MINUTE` | `120`                                 |                                            |
+| `APP_VERSION`           | `dev`                                 | Shown by the health check                  |
+
+The API shuts down cleanly on `SIGTERM`: it stops accepting requests, finishes the ones
+in flight, then closes the database connection.
 
 ## How learner code runs
 
@@ -77,7 +155,7 @@ Learner code never runs in the app's own page. It runs in a sandboxed iframe
 (`sandbox="allow-scripts allow-forms"`, no same-origin access), so it can't read the
 app's storage or progress.
 
-- **Runtime:** `plugins/sandboxRuntime.ts` bundles `src/sandbox/runtime` (React's
+- **Runtime:** `apps/web/plugins/sandboxRuntime.ts` bundles `src/sandbox/runtime` (React's
   development build, for its warnings, plus the Sucrase JSX compiler) into one
   self-contained `sandbox.html`. Inline scripts avoid the CORS rules that would block
   module scripts in an opaque-origin frame.
@@ -94,11 +172,11 @@ app's storage or progress.
 
 ## Exercise content
 
-Each file in `src/content/exercises/` exports the lesson (Markdown), the starter code,
+Each file in `apps/web/src/content/exercises/` exports the lesson (Markdown), the starter code,
 the solution, hints and the tests. Project steps start from the previous step's
 solution, imported rather than copied, so the two can't drift apart.
 
-`src/content/exercises.test.ts` runs every exercise through the real sandbox test
+`apps/web/src/content/exercises.test.ts` runs every exercise through the real sandbox test
 runner, in jsdom: each solution must pass all its tests, each starter must fail at least
 one, and every exercise in the catalog must have content. `npm run check` includes it.
 
@@ -131,17 +209,32 @@ the first time all its tests pass. The results of the last ten interviews are ke
 
 ## Deploy
 
-The build is a static site in `dist/`. Every route is handled in the browser, so the host
-must serve `index.html` for unknown paths.
+**Web app.** The build is a static site in `apps/web/dist`. Every route is handled in the
+browser, so the host must serve `index.html` for unknown paths.
 
 - **Netlify:** `netlify.toml` sets the build, the fallback and the headers.
 - **Vercel:** `vercel.json` does the same.
-- **Elsewhere:** serve `dist/` with an `index.html` fallback, and copy the headers from
-  `plugins/securityHeaders.ts`. Files in `/assets` can be cached forever.
+- **Elsewhere:** run `npm run build -w @reactprep/web`, serve `apps/web/dist` with an
+  `index.html` fallback, and copy the headers from `apps/web/plugins/securityHeaders.ts`.
+  Files in `/assets` can be cached forever.
 
-Set `VITE_SITE_URL` (see `.env.example`) to the site's address to also get a
+Set `VITE_SITE_URL` (see `apps/web/.env.example`) to the site's address to also get a
 `sitemap.xml` and absolute link-preview URLs. Without it the build still writes
 `robots.txt`.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs `npm run check` and the build on every
-push to `main` and on pull requests.
+**API.** `apps/api/Dockerfile` builds a small production image (Node 24 Alpine, running as
+a non-root user, with a health check). Build it from the repository root:
+
+```bash
+docker build -f apps/api/Dockerfile -t reactprep-api .
+docker run -p 4000:4000 -e MONGODB_URI="mongodb+srv://…" reactprep-api
+```
+
+Any host that runs containers will do. Point the readiness check at `/api/health/ready`.
+Then have the web host forward `/api/*` to the API, so the browser never makes a
+cross-origin call: `netlify.toml` has the redirect ready to uncomment, and on Vercel add
+`{ "source": "/api/:path*", "destination": "https://YOUR-API-HOST/api/:path*" }` as the
+first entry in `rewrites`.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs `npm run check` and every build on each
+push to `main` and on pull requests, then builds the API image and checks that it starts.

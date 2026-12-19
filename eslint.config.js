@@ -8,22 +8,38 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage']),
+  globalIgnores(['**/dist', '**/coverage']),
   js.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
+    extends: [tseslint.configs.strict, tseslint.configs.stylistic],
+    rules: {
+      '@typescript-eslint/consistent-type-imports': 'error',
+      '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
+      // Express tells error handlers apart by their four parameters.
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    },
+  },
+  // The React app, which runs in the browser.
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
     extends: [
-      tseslint.configs.strict,
-      tseslint.configs.stylistic,
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
       jsxA11y.flatConfigs.recommended,
     ],
     languageOptions: { globals: globals.browser },
-    rules: {
-      '@typescript-eslint/consistent-type-imports': 'error',
-      '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
-    },
+  },
+  // Everything that runs in Node: the API, shared code, build config and scripts.
+  {
+    files: [
+      'apps/api/**/*.ts',
+      'packages/**/*.ts',
+      'apps/web/plugins/**/*.ts',
+      'apps/web/*.ts',
+      '*.js',
+    ],
+    languageOptions: { globals: globals.node },
   },
   prettier,
 ]);

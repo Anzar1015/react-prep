@@ -1,0 +1,31 @@
+# The API and a MongoDB to go with it:  docker compose up --build
+# The web app runs outside Docker with `npm run dev:web` and proxies /api here.
+services:
+  mongo:
+    image: mongo:8
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.adminCommand("ping")']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/reactprep
+      PORT: '4000'
+      LOG_LEVEL: info
+    ports:
+      - '4000:4000'
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo-data:

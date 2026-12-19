@@ -1,12 +1,21 @@
 # Netlify: build settings, single-page-app fallback and headers.
-# Keep the headers in step with plugins/securityHeaders.ts and vercel.json.
+# Keep the headers in step with apps/web/plugins/securityHeaders.ts and vercel.json.
 
 [build]
-  command = "npm run build"
-  publish = "dist"
+  command = "npm run build -w @reactprep/web"
+  publish = "apps/web/dist"
 
 [build.environment]
   NODE_VERSION = "24"
+
+# Once the API is deployed, forward /api to it so the browser calls the same
+# origin (no CORS). Replace the host and uncomment; this must stay above the
+# fallback below.
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://YOUR-API-HOST/api/:splat"
+#   status = 200
+#   force = true
 
 # Every route is handled in the browser. Real files are served first.
 [[redirects]]
