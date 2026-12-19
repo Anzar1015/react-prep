@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- No <title> or description here: each page sets its own, and a static
+         title would win over them. These tags are for link previews, which
+         don't run JavaScript. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ReactPrep" />
+    <meta property="og:title" content="ReactPrep · Learn React by writing it" />
+    <meta
+      property="og:description"
+      content="Guided chapters, real bugs to fix and timed mock interviews, all in your browser."
+    />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="ReactPrep: Learn React by writing it. 19 chapters, 16 bugs to fix, 3 projects."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0d1220" />
+    <script>
+      // Runs before first paint so the page never flashes the wrong theme.
+      // Keep in step with src/features/theme/theme.ts.
+      (function () {
+        var theme = null;
+        try {
+          theme = localStorage.getItem('reactprep:theme');
+        } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content =
+          theme === 'light' ? '#f2f5fa' : '#0d1220';
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <p
+        style="
+          font:
+            18px/1.5 system-ui,
+            sans-serif;
+          max-width: 36rem;
+          margin: 4rem auto;
+          padding: 0 1rem;
+        "
+      >
+        ReactPrep runs your code in the browser, so it needs JavaScript. Turn it on and
+        reload the page.
+      </p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

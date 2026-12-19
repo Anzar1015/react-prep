@@ -1,0 +1,45 @@
+/*
+ * Semantic colour tokens. Components use these names, never raw colours, so a
+ * theme is only a new set of values. Every text colour meets WCAG AA (4.5:1)
+ * on canvas, surface and raised.
+ *
+ * Accents carry meaning: learn = chapters, interview = timed bugs,
+ * project = multi-step builds, success = passing or complete.
+ */
+:root {
+  color-scheme: light;
+
+  --canvas: #f2f5fa;
+  --surface: #ffffff;
+  --raised: #e8edf6;
+  --line: #d5dceb;
+  --line-strong: #b3bed6;
+  --ink: #131a2b;
+  --muted: #4a5570;
+  --faint: #5c6783;
+  --on-accent: #ffffff;
+
+  --learn: #2b4bd6;
+  --interview: #bd1e59;
+  --project: #a34700;
+  --success: #106b3a;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas: #0d1220;
+  --surface: #141b2d;
+  --raised: #1e2740;
+  --line: #28334f;
+  --line-strong: #43527a;
+  --ink: #e9edf8;
+  --muted: #a9b4ce;
+  --faint: #8c99b8;
+  --on-accent: #0d1220;
+
+  --learn: #8aa6ff;
+  --interview: #ff7fa8;
+  --project: #f2b84b;
+  --success: #5fd398;
+}
