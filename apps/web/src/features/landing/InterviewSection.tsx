@@ -7,8 +7,8 @@ import { bugs } from '@/content/bugs';
 const rules = [
   'Three bugs picked at random, so no two runs are the same',
   'One clock for all three, so you choose where to spend the time',
-  'No hints and no solutions until it is over',
-  'A results page showing what you solved and how long it took',
+  'No hints, no solutions and no AI tutor until it is over',
+  'Then an AI interviewer asks about each fix and scores how well you explain it',
 ];
 
 const sample = bugs.find(({ id }) => id === 'late-answer-wins');

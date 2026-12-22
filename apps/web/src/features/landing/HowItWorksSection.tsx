@@ -14,7 +14,12 @@ const steps = [
   {
     title: 'Check your work',
     description:
-      'Tests click, type and read the page the way a user would. If you are stuck, open a hint or the solution.',
+      'Tests click, type and read the page the way a user would. Stuck? Ask the AI tutor for a nudge, or open a hint.',
+  },
+  {
+    title: 'Get a second opinion',
+    description:
+      'Once every test passes, an AI code review shows what a senior engineer would change, and why.',
   },
 ];
 
@@ -28,7 +33,8 @@ export function HowItWorksSection() {
         <div>
           <h2 className="text-3xl sm:text-4xl">How an exercise works</h2>
           <p className="mt-4 max-w-md text-lg text-pretty text-muted">
-            Every chapter, bug and project step follows the same three moves.
+            Every chapter, bug and project step follows the same four moves, with the AI
+            coach on hand for the last two.
           </p>
         </div>
         <ol className="divide-y divide-line">

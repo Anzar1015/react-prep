@@ -14,7 +14,7 @@ function renderAt(path: string) {
 
 describe('routes', () => {
   it.each([
-    ['/', 'Learn React by writing it'],
+    ['/', 'Learn React by writing it, with an AI coach'],
     ['/learn', 'Curriculum'],
     ['/learn/jsx-basics', 'JSX Basics'],
     ['/learn/no-such-exercise', 'Exercise not found'],

@@ -71,3 +71,10 @@
     }
   }
 }
+
+/* Set by the home page while it is open; the reduced-motion rule above wins. */
+@layer base {
+  html[data-smooth-scroll] {
+    scroll-behavior: smooth;
+  }
+}

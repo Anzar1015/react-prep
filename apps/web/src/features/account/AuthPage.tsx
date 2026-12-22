@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api';
+import { GoogleIcon } from './GoogleIcon';
 import { googleSignInUrl, register, safeReturnTo, signIn } from './actions';
 import { useSessionStore } from './session';
 
@@ -131,6 +132,7 @@ function AuthForm({ mode, returnTo }: { mode: Mode; returnTo: string }) {
             href={googleSignInUrl(returnTo)}
             className={buttonStyles({ variant: 'outline', size: 'lg' }, 'mt-8 w-full')}
           >
+            <GoogleIcon className="size-5" />
             Continue with Google
           </a>
           <p className="my-6 flex items-center gap-3 text-sm text-faint before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">

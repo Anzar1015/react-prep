@@ -1,4 +1,6 @@
+import { useLayoutEffect } from 'react';
 import { Container } from '@/components/layout/Container';
+import { AiSection } from './AiSection';
 import { BugDemo } from './BugDemo';
 import { HeroSection } from './HeroSection';
 import { HowItWorksSection } from './HowItWorksSection';
@@ -8,11 +10,22 @@ import { TracksSection } from './TracksSection';
 import { PageMeta } from '@/components/layout/PageMeta';
 
 export function LandingPage() {
+  // Smooth scrolling for the in-page links, only here: elsewhere it would animate
+  // the jump to the top on every route change. A layout effect, so it is gone
+  // before the next page restores its scroll position.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.smoothScroll = '';
+    return () => {
+      delete root.dataset.smoothScroll;
+    };
+  }, []);
+
   return (
     <>
       <PageMeta
-        title="ReactPrep · Learn React by writing it"
-        description="Learn React by writing it. Guided chapters, real bugs to fix and timed mock interviews, all in your browser."
+        title="ReactPrep · Learn React by writing it, with an AI coach"
+        description="Learn React by writing it, with an AI tutor that nudges instead of solving. Guided chapters, real bugs to fix, AI code reviews and timed mock interviews with an AI debrief, all in your browser."
         path="/"
       />
       <HeroSection />
@@ -26,6 +39,7 @@ export function LandingPage() {
           <BugDemo />
         </Container>
       </section>
+      <AiSection />
       <TracksSection />
       <HowItWorksSection />
       <InterviewSection />
@@ -35,7 +49,8 @@ export function LandingPage() {
             Open an exercise and start typing
           </h2>
           <p className="mt-4 mb-8 text-lg text-muted">
-            It runs in this tab, with nothing to install.
+            It runs in this tab, with nothing to install, and the AI tutor is one click
+            away when you get stuck.
           </p>
           <StartButton />
         </Container>
