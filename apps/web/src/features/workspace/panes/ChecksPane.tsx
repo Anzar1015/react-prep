@@ -11,6 +11,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Tabs } from '@/components/ui/Tabs';
+import { useAiAvailable } from '@/features/ai/aiStore';
+import { CodeReview } from '@/features/review/CodeReview';
 import { cn } from '@/lib/cn';
 import { modKey } from '@/lib/platform';
 import { tabIds } from '@/lib/tabs';
@@ -25,6 +27,11 @@ function TestList({ session }: { session: ExerciseSession }) {
   const results = check.status === 'done' ? check.results : null;
   const passed = results?.filter((result) => result.passed).length ?? 0;
   const allPassed = results !== null && passed === results.length;
+  const offerReview =
+    useAiAvailable() &&
+    mode === 'practice' &&
+    check.status === 'done' &&
+    check.code === code;
 
   return (
     <div className="p-4">
@@ -48,19 +55,22 @@ function TestList({ session }: { session: ExerciseSession }) {
               ? 'Fixed. Every test passes.'
               : 'Solved. Saved to your progress.'}
           </p>
-          {nextStep?.to ? (
-            <ButtonLink to={nextStep.to} size="sm">
-              {nextStep.label}
-              <ArrowRight className="size-4" aria-hidden />
-            </ButtonLink>
-          ) : (
-            nextStep?.onClick && (
-              <Button size="sm" onClick={nextStep.onClick}>
+          <div className="flex flex-wrap gap-2">
+            {offerReview && <CodeReview session={session} />}
+            {nextStep?.to ? (
+              <ButtonLink to={nextStep.to} size="sm">
                 {nextStep.label}
                 <ArrowRight className="size-4" aria-hidden />
-              </Button>
-            )
-          )}
+              </ButtonLink>
+            ) : (
+              nextStep?.onClick && (
+                <Button size="sm" onClick={nextStep.onClick}>
+                  {nextStep.label}
+                  <ArrowRight className="size-4" aria-hidden />
+                </Button>
+              )
+            )}
+          </div>
         </div>
       )}
 

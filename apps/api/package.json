@@ -10,7 +10,7 @@
     "start": "node --enable-source-maps dist/index.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "eval:tutor": "tsx --conditions=source --env-file-if-exists=.env evals/tutor.eval.ts"
+    "eval:ai": "tsx --conditions=source --env-file-if-exists=.env evals/ai.eval.ts"
   },
   "dependencies": {
     "@reactprep/shared": "*",

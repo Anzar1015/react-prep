@@ -40,8 +40,8 @@ export interface SessionOptions {
     get: () => StorageSnapshot;
     set: (snapshot: StorageSnapshot | null) => void;
   };
-  /** Called after every completed check. */
-  onChecked?: (results: TestResult[]) => void;
+  /** Called after every completed check, with the code it checked. */
+  onChecked?: (results: TestResult[], code: string) => void;
   /** Replaces the default "Next exercise" link in the solved banner. */
   nextStep?: NextStep;
 }
@@ -153,7 +153,7 @@ export function useExerciseSession(
       });
       setCheck({ status: 'done', results, code: checkedCode });
       if (results.every((result) => result.passed)) markComplete(id);
-      onCheckedRef.current?.(results);
+      onCheckedRef.current?.(results, checkedCode);
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       setCheck({

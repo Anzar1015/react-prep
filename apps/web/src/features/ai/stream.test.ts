@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fakeApi } from '@/test/fakeApi';
+import { testSession } from '@/features/tutor/testSession';
+import { tutorContext } from '@/features/tutor/tutorContext';
 import { sseResponse } from './sseResponse';
-import { askTutor } from './tutorApi';
-import { testSession } from './testSession';
-import { tutorContext } from './tutorContext';
+import { streamAnswer } from './stream';
 
 const body = () => ({
   exerciseId: 'stuck-at-zero',
@@ -11,7 +11,7 @@ const body = () => ({
   messages: [{ role: 'learner' as const, text: 'Why?' }],
 });
 
-describe('askTutor', () => {
+describe('streamAnswer', () => {
   it('streams the answer and resolves with the questions left', async () => {
     const { calls } = fakeApi({
       'POST /api/ai/tutor': () =>
@@ -23,7 +23,7 @@ describe('askTutor', () => {
     });
     const pieces: string[] = [];
     await expect(
-      askTutor(body(), {
+      streamAnswer('/api/ai/tutor', body(), {
         signal: new AbortController().signal,
         onText: (text) => pieces.push(text),
       }),
@@ -41,7 +41,10 @@ describe('askTutor', () => {
         ),
     });
     await expect(
-      askTutor(body(), { signal: new AbortController().signal, onText: vi.fn() }),
+      streamAnswer('/api/ai/tutor', body(), {
+        signal: new AbortController().signal,
+        onText: vi.fn(),
+      }),
     ).rejects.toMatchObject({ status: 429, message: 'You’ve asked all 30.' });
   });
 
@@ -55,7 +58,10 @@ describe('askTutor', () => {
     });
     const onText = vi.fn();
     await expect(
-      askTutor(body(), { signal: new AbortController().signal, onText }),
+      streamAnswer('/api/ai/tutor', body(), {
+        signal: new AbortController().signal,
+        onText,
+      }),
     ).rejects.toMatchObject({ message: 'The tutor is busy.' });
     expect(onText).toHaveBeenCalledWith('Start');
   });
@@ -65,7 +71,10 @@ describe('askTutor', () => {
       'POST /api/ai/tutor': () => sseResponse([{ type: 'delta', text: 'Half' }]),
     });
     await expect(
-      askTutor(body(), { signal: new AbortController().signal, onText: vi.fn() }),
+      streamAnswer('/api/ai/tutor', body(), {
+        signal: new AbortController().signal,
+        onText: vi.fn(),
+      }),
     ).rejects.toMatchObject({ message: /cut off/ });
   });
 });

@@ -14,6 +14,8 @@ export interface InterviewBug {
   total: number | null;
   /** When every test first passed, in ms since the interview started. */
   solvedAfter: number | null;
+  /** The code that first passed every test, for the debrief afterwards. */
+  solvedCode?: string | null;
 }
 
 export interface ActiveInterview {
@@ -33,7 +35,7 @@ export interface InterviewResult {
   finishedAt: number;
   budget: number;
   reason: FinishReason;
-  bugs: Omit<InterviewBug, 'code'>[];
+  bugs: Omit<InterviewBug, 'code' | 'solvedCode'>[];
 }
 
 type Random = () => number;
@@ -97,12 +99,15 @@ export function recordCheck(
   passed: number,
   total: number,
   elapsed: number,
+  code?: string,
 ): InterviewBug {
+  const solvesNow = bug.solvedAfter === null && passed === total;
   return {
     ...bug,
     bestPassed: Math.max(bug.bestPassed ?? 0, passed),
     total,
     solvedAfter: bug.solvedAfter ?? (passed === total ? elapsed : null),
+    solvedCode: solvesNow ? (code ?? null) : (bug.solvedCode ?? null),
   };
 }
 

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Tabs } from '@/components/ui/Tabs';
 import { TutorPanel } from '@/features/tutor/TutorPanel';
-import { useTutorAvailable } from '@/features/tutor/tutorStore';
+import { useAiAvailable } from '@/features/ai/aiStore';
 import { cn } from '@/lib/cn';
 import { tabIds } from '@/lib/tabs';
 import { ChecksPane } from '../panes/ChecksPane';
@@ -15,7 +15,7 @@ type MobileTab = 'lesson' | 'code' | 'preview' | 'tests' | 'tutor';
 /** One pane at a time. All stay mounted, so switching keeps the editor and preview. */
 export function MobileWorkspace({ session }: { session: ExerciseSession }) {
   const [chosenTab, setTab] = useState<MobileTab>('lesson');
-  const showTutor = useTutorAvailable() && session.mode === 'practice';
+  const showTutor = useAiAvailable() && session.mode === 'practice';
   // Signing out while on the Tutor tab falls back to the lesson.
   const tab = chosenTab === 'tutor' && !showTutor ? 'lesson' : chosenTab;
   const results = session.check.status === 'done' ? session.check.results : null;

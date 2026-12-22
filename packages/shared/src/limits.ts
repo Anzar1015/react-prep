@@ -29,3 +29,13 @@ export const TUTOR_LIMITS = {
   consoleLineLength: 500,
   errorLength: 2_000,
 } as const;
+
+/** Caps on code review and interview debrief requests. */
+export const COACH_LIMITS = {
+  titleLength: TUTOR_LIMITS.titleLength,
+  briefLength: TUTOR_LIMITS.briefLength,
+  codeLength: LEARNER_LIMITS.codeLength,
+  /** Answers the candidate gives before the interviewer sums up. */
+  debriefAnswers: 3,
+  messageLength: 2_000,
+} as const;

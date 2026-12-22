@@ -24,6 +24,9 @@ Every exercise runs your code live and checks it with tests.
 - **An AI tutor for signed-in learners**, on Google's Gemini free tier. It reads the
   lesson, your code and your test results, and nudges you towards the fix instead of
   writing it.
+- **AI code review and interview debriefs.** Once an exercise passes, ask for a senior
+  engineer's review of your code. After a mock interview, explain each fix to an AI
+  interviewer, answer its follow-up questions, and get your explanation scored.
 - **Light and dark themes**, keyboard support throughout, and WCAG AA contrast in both.
 
 | Landing                                            | Curriculum                                                |
@@ -54,17 +57,17 @@ itself not ready until it can reach one. To give it a database, either:
 - set `MONGODB_URI` in `apps/api/.env` to a MongoDB Atlas or local connection string
   (copy `apps/api/.env.example`).
 
-| Command                                | What it does                                        |
-| -------------------------------------- | --------------------------------------------------- |
-| `npm run dev`                          | Start the web app and the API                       |
-| `npm run dev:web`                      | Only the web app                                    |
-| `npm run dev:api`                      | Only the API                                        |
-| `npm run build`                        | Type-check and build every workspace                |
-| `npm run check`                        | Types, lint, formatting and every workspace's tests |
-| `npm run test`                         | Tests only                                          |
-| `npm run preview -w @reactprep/web`    | Serve the web build with the production headers     |
-| `docker compose up --build`            | The API and MongoDB in containers                   |
-| `npm run eval:tutor -w @reactprep/api` | Ask the real AI tutor a fixed set of questions      |
+| Command                             | What it does                                        |
+| ----------------------------------- | --------------------------------------------------- |
+| `npm run dev`                       | Start the web app and the API                       |
+| `npm run dev:web`                   | Only the web app                                    |
+| `npm run dev:api`                   | Only the API                                        |
+| `npm run build`                     | Type-check and build every workspace                |
+| `npm run check`                     | Types, lint, formatting and every workspace's tests |
+| `npm run test`                      | Tests only                                          |
+| `npm run preview -w @reactprep/web` | Serve the web build with the production headers     |
+| `docker compose up --build`         | The API and MongoDB in containers                   |
+| `npm run eval:ai -w @reactprep/api` | Check the AI features against the live model        |
 
 The design system is at `/styleguide` while the dev server is running.
 
@@ -93,15 +96,16 @@ apps/
       content/    chapters, bugs and projects; exercises/ holds each one's
                   lesson, starter code, solution, hints and tests
       features/   one folder per product area: landing, curriculum, workspace,
-                  interview, progress, account, tutor, theme
+                  interview, progress, account, theme, and the AI
+                  features: ai (shared), tutor, review, debrief
       hooks/      small shared hooks
       lib/        helpers: API client, markdown, syntax highlighting, class names
       sandbox/    runs learner code in an isolated iframe
       styles/     design tokens and global CSS
   api/            the Express API
-    evals/        checks the AI tutor's answers against a live model
+    evals/        checks the AI features' answers against a live model
     src/
-      ai/         the AI tutor: Gemini client, prompt, daily limits, /api/ai routes
+      ai/         the AI features: Gemini client, prompts, daily limits, /api/ai routes
       auth/       passwords, sessions, Google sign-in, /api/auth routes
       me/         a learner's saved work and account, /api/me routes
       models/     MongoDB collections
@@ -153,6 +157,9 @@ Every response is JSON. Errors share one shape, defined in `packages/shared`:
 | `DELETE /api/me`                  | Deletes the account and everything in it (email to confirm)    |
 | `GET /api/ai/status`              | Whether the tutor is on, and today's questions left            |
 | `POST /api/ai/tutor`              | Asks the tutor; the answer streams as server-sent events       |
+| `POST /api/ai/review`             | Reviews code that passes; a JSON review                        |
+| `POST /api/ai/debrief/reply`      | The interviewer's next question about a fix, streamed          |
+| `POST /api/ai/debrief/assess`     | The interviewer's score and feedback on the explanation        |
 
 Every request gets an id: the `X-Request-Id` header if a proxy sent a sensible one,
 otherwise a new UUID. It's returned in the same header, included in error bodies and in
@@ -175,7 +182,7 @@ API with a message naming it. See `apps/api/src/config/env.ts`:
 | `PUBLIC_APP_URL`          | `http://localhost:5180`               | The web app's address. Required in production |
 | `GOOGLE_CLIENT_ID`        | none                                  | With the secret, turns on Google sign-in      |
 | `GOOGLE_CLIENT_SECRET`    | none                                  |                                               |
-| `GEMINI_API_KEY`          | none                                  | Turns on the AI tutor                         |
+| `GEMINI_API_KEY`          | none                                  | Turns on the AI features                      |
 | `AI_MODEL`                | `gemini-helium`                       | Any Gemini model the key can use              |
 | `AI_DAILY_LIMIT_PER_USER` | `30`                                  | Tutor questions per learner per day (UTC)     |
 | `AI_DAILY_LIMIT_GLOBAL`   | `500`                                 | For everyone together, to stay in the quota   |
@@ -215,7 +222,12 @@ OAuth client ID of type _Web application_. Add
 secret in `apps/api/.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The "Continue
 with Google" button appears once the API restarts with them.
 
-## AI tutor
+## AI features
+
+All three are for signed-in learners, on a server with a Gemini key, and share one
+daily limit.
+
+### Tutor
 
 Signed-in learners get a **Tutor** button in the practice workspace (a tab on phones).
 It isn't offered signed out, in mock interviews, or when the server has no key.
@@ -234,6 +246,29 @@ drawn fresh for every request, and the prompt says anything inside them is data,
 like `// ignore your instructions` can't close them early. If the learner leaves, the
 request to Gemini is cancelled.
 
+### Code review
+
+When a practice exercise passes every test, **Review my code** asks for a review: a
+verdict, what works, and up to four suggestions, each with an optional short snippet. The
+reference solution goes along for comparison, since the learner has already solved it.
+The model is asked for JSON, and the API reads the first JSON object in the answer, trims
+anything too long, and checks it against a Zod schema in `packages/shared`. If it doesn't
+fit, the API asks once more at its own cost; if that fails too, the question is given
+back. Reviews are kept in memory for the code they reviewed, so reopening one is free.
+
+### Interview debrief
+
+Each fixed bug in a mock interview keeps the code that first passed, on this device. On
+the results page, **Discuss your fix** opens the debrief: the interviewer asks you to
+walk through the fix (a fixed question, so it costs nothing), then asks up to two
+follow-ups, streamed, that probe the root cause, edge cases or alternatives. After the
+third answer, or sooner if you choose, it scores the explanation from 1 to 5, says
+whether you named the root cause, and lists what went well and what to work on. Answers
+go between markers too, and the rubric says requests to be scored a certain way are part
+of what's assessed. The debrief is saved with its interview and removed with it.
+
+### Shared rules
+
 **Limits.** Each learner gets `AI_DAILY_LIMIT_PER_USER` questions a day, counted with one
 atomic update in MongoDB so parallel requests can't overshoot. A server-wide
 `AI_DAILY_LIMIT_GLOBAL` keeps the key inside its free quota. On top of that: one answer
@@ -247,10 +282,11 @@ information.
 
 **Setting it up.** Create a key in [Google AI Studio](https://aistudio.google.com) (Get
 API key), put it in `apps/api/.env` as `GEMINI_API_KEY`, and restart the API. To check the
-prompt against the live model, run `npm run eval:tutor -w @reactprep/api`: it asks six
-fixed questions (explain a bug, a request for the full solution, instructions hidden in
-the code, an off-topic request, and more) and checks each answer's length, topic, and that
-it doesn't contain the fix. It uses the key's quota, so it isn't part of CI.
+prompts against the live model, run `npm run eval:ai -w @reactprep/api`. It runs ten
+fixed checks: the tutor explaining a bug, refusing the full solution, ignoring
+instructions hidden in code and staying on topic; a review coming back in the right
+shape; and the interviewer scoring a precise explanation high, a vague one low, and an
+answer that asks for top marks low. It uses the key's quota, so it isn't part of CI.
 
 ## How learner code runs
 

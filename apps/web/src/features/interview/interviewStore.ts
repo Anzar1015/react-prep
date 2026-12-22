@@ -38,7 +38,11 @@ function readActive(value: unknown): ActiveInterview | null {
     !Array.isArray(value.bugs) ||
     !value.bugs.every(isInterviewBug) ||
     !value.bugs.every(
-      (bug: Record<string, unknown>) => bug.code === null || typeof bug.code === 'string',
+      (bug: Record<string, unknown>) =>
+        (bug.code === null || typeof bug.code === 'string') &&
+        (bug.solvedCode === undefined ||
+          bug.solvedCode === null ||
+          typeof bug.solvedCode === 'string'),
     )
   ) {
     return null;
@@ -66,7 +70,7 @@ interface ActiveState {
   start: () => ActiveInterview;
   select: (index: number) => void;
   saveCode: (index: number, code: string | null) => void;
-  recordResults: (index: number, results: TestResult[]) => void;
+  recordResults: (index: number, results: TestResult[], code?: string) => void;
   /** Ends the interview and returns its result, or null if none is running. */
   finish: (reason: FinishReason) => InterviewResult | null;
 }
@@ -114,12 +118,18 @@ export const useInterviewStore = create<ActiveState>()(
         saveCode: (index, code) => {
           updateBug(index, (bug) => ({ ...bug, code }));
         },
-        recordResults: (index, results) => {
+        recordResults: (index, results, code) => {
           // Checks that finish after the deadline don't count.
           if (Date.now() > (get().active?.deadline ?? 0)) return;
           const passed = results.filter((result) => result.passed).length;
           updateBug(index, (bug, interview) =>
-            recordCheck(bug, passed, results.length, Date.now() - interview.startedAt),
+            recordCheck(
+              bug,
+              passed,
+              results.length,
+              Date.now() - interview.startedAt,
+              code,
+            ),
           );
         },
         finish: (reason) => {

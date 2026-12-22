@@ -10,6 +10,7 @@ import { Logo } from '@/components/ui/Logo';
 import { findExercise } from '@/content/catalog';
 import { loadExerciseContent, type ExerciseContent } from '@/content/exerciseContent';
 import type { Exercise } from '@/content/types';
+import { saveFixes } from '@/features/debrief/debriefStore';
 import { ThemeToggle } from '@/features/theme/ThemeToggle';
 import { DesktopWorkspace } from '@/features/workspace/layouts/DesktopWorkspace';
 import { MobileWorkspace } from '@/features/workspace/layouts/MobileWorkspace';
@@ -153,8 +154,8 @@ function InterviewWorkspace({
         memory.current = snapshot ?? {};
       },
     },
-    onChecked: (results) => {
-      recordResults(index, results);
+    onChecked: (results, code) => {
+      recordResults(index, results, code);
     },
     nextStep:
       next === -1
@@ -212,7 +213,19 @@ function RunningInterview({ interview }: { interview: ActiveInterview }) {
 
   const end = useCallback(
     (reason: FinishReason) => {
+      const bugs = useInterviewStore.getState().active?.bugs ?? [];
       const result = finish(reason);
+      // The fixing code stays on this device for the debrief.
+      if (result) {
+        saveFixes(
+          result.id,
+          bugs.flatMap((bug) =>
+            bug.solvedAfter !== null && bug.solvedCode
+              ? [{ id: bug.id, code: bug.solvedCode, solvedAfter: bug.solvedAfter }]
+              : [],
+          ),
+        );
+      }
       void navigate(result ? resultPath(result.id) : INTERVIEW_PATH, { replace: true });
     },
     [finish, navigate],

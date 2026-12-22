@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { useSessionStore } from '@/features/account/session';
 import { ApiError } from '@/lib/api';
-import { askTutor, fetchAiStatus } from './tutorApi';
+import { loadQuota, setRemaining } from '@/features/ai/aiStore';
+import { streamAnswer } from '@/features/ai/stream';
 import { conversationFor, type ThreadMessage } from './tutorContext';
 import type { TutorContext } from '@reactprep/shared';
 
@@ -10,10 +11,9 @@ interface TutorState {
   threads: Record<string, ThreadMessage[]>;
   /** The exercise whose question is being answered, if any. */
   answering: string | null;
-  quota: { limit: number; remaining: number } | null;
 }
 
-const initialState: TutorState = { threads: {}, answering: null, quota: null };
+const initialState: TutorState = { threads: {}, answering: null };
 
 export const useTutorStore = create<TutorState>()(() => initialState);
 
@@ -34,17 +34,6 @@ function updateMessage(
       ),
     },
   }));
-}
-
-export async function loadQuota() {
-  try {
-    const status = await fetchAiStatus();
-    useTutorStore.setState({
-      quota: { limit: status.limit, remaining: status.remaining },
-    });
-  } catch {
-    // The count is a nicety; questions still work, and report their own limits.
-  }
 }
 
 /** Sends a question about the open exercise and streams the answer into its thread. */
@@ -70,7 +59,8 @@ export async function ask(exerciseId: string, question: string, context: TutorCo
   const controller = new AbortController();
   inFlight = controller;
   try {
-    const { remaining } = await askTutor(
+    const { remaining } = await streamAnswer(
+      '/api/ai/tutor',
       { exerciseId, context, messages },
       {
         signal: controller.signal,
@@ -83,9 +73,7 @@ export async function ask(exerciseId: string, question: string, context: TutorCo
       },
     );
     updateMessage(exerciseId, replyId, ({ status: _, ...message }) => message);
-    useTutorStore.setState(({ quota }) => ({
-      quota: quota && { ...quota, remaining },
-    }));
+    setRemaining(remaining);
   } catch (error) {
     if (controller.signal.aborted) {
       updateMessage(exerciseId, replyId, (message) => ({
@@ -127,10 +115,6 @@ useSessionStore.subscribe((session, previous) => {
     useTutorStore.setState(initialState, true);
   }
 });
-
-/** Whether to offer the tutor: signed in, on a server that has it configured. */
-export const useTutorAvailable = () =>
-  useSessionStore((state) => state.status === 'signed-in' && state.ai);
 
 /** Asks the last question again, after its answer failed. */
 export function retryLast(exerciseId: string, context: TutorContext) {

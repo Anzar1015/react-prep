@@ -1,4 +1,5 @@
-import { ArrowRight, Check, Minus, X } from 'lucide-react';
+import { ArrowRight, Check, MessagesSquare, Minus, X } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Container } from '@/components/layout/Container';
 import { PageMessage } from '@/components/layout/PageMessage';
@@ -8,6 +9,9 @@ import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Card } from '@/components/ui/Card';
 import { DifficultyBadge } from '@/components/ui/DifficultyBadge';
 import { exercisePath, findExercise } from '@/content/catalog';
+import { useAiAvailable } from '@/features/ai/aiStore';
+import { DebriefDialog } from '@/features/debrief/DebriefDialog';
+import { useDebriefStore } from '@/features/debrief/debriefStore';
 import { cn } from '@/lib/cn';
 import { formatDuration, solvedCount, type InterviewResult } from './interview';
 import { useInterviewHistory, useInterviewStore } from './interviewStore';
@@ -46,11 +50,17 @@ function Stat({
 function BugRow({
   bug,
   number,
+  resultId,
 }: {
   bug: InterviewResult['bugs'][number];
   number: number;
+  resultId: string;
 }) {
   const exercise = findExercise(bug.id);
+  const debrief = useDebriefStore((state) => state.results[resultId]?.[bug.id]);
+  const canDiscuss = useAiAvailable() && debrief !== undefined && exercise !== undefined;
+  const [discussing, setDiscussing] = useState(false);
+  const score = debrief?.assessment?.score;
   const solved = bug.solvedAfter !== null;
   const tried = bug.total !== null;
   const Icon = solved ? Check : tried ? X : Minus;
@@ -79,10 +89,34 @@ function BugRow({
               : 'Not fixed. The tests were never run'}
         </p>
       </div>
-      {exercise && (
-        <ButtonLink to={exercisePath(exercise.id)} variant="outline" size="sm">
-          {solved ? 'Practise again' : 'Practise it'}
-        </ButtonLink>
+      <div className="flex flex-wrap gap-2">
+        {canDiscuss && (
+          <Button
+            variant={score === undefined ? 'interview' : 'outline'}
+            size="sm"
+            onClick={() => {
+              setDiscussing(true);
+            }}
+          >
+            <MessagesSquare className="size-4" aria-hidden />
+            {score === undefined ? 'Discuss your fix' : `Explanation ${score}/5`}
+          </Button>
+        )}
+        {exercise && (
+          <ButtonLink to={exercisePath(exercise.id)} variant="outline" size="sm">
+            {solved ? 'Practise again' : 'Practise it'}
+          </ButtonLink>
+        )}
+      </div>
+      {canDiscuss && (
+        <DebriefDialog
+          resultId={resultId}
+          exercise={exercise}
+          open={discussing}
+          onClose={() => {
+            setDiscussing(false);
+          }}
+        />
       )}
     </li>
   );
@@ -142,7 +176,7 @@ export function InterviewResultsPage() {
         </h2>
         <ol className="mt-5 divide-y divide-line rounded-xl border border-line bg-surface">
           {result.bugs.map((bug, index) => (
-            <BugRow key={bug.id} bug={bug} number={index + 1} />
+            <BugRow key={bug.id} bug={bug} number={index + 1} resultId={result.id} />
           ))}
         </ol>
         <p className="mt-3 text-sm text-faint">

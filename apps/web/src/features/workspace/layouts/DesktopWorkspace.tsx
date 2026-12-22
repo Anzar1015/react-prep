@@ -1,6 +1,6 @@
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels';
 import { TutorPanel } from '@/features/tutor/TutorPanel';
-import { useTutorAvailable } from '@/features/tutor/tutorStore';
+import { useAiAvailable } from '@/features/ai/aiStore';
 import { cn } from '@/lib/cn';
 import { ChecksPane } from '../panes/ChecksPane';
 import { EditorPane } from '../panes/EditorPane';
@@ -30,7 +30,7 @@ function ResizeHandle({ direction }: { direction: 'columns' | 'rows' }) {
  * resizes. In practice, the AI tutor can open beside them.
  */
 export function DesktopWorkspace({ session }: { session: ExerciseSession }) {
-  const tutorAvailable = useTutorAvailable();
+  const tutorAvailable = useAiAvailable();
   const tutorOpen = useWorkspacePrefs((state) => state.tutorOpen);
   const setTutorOpen = useWorkspacePrefs((state) => state.setTutorOpen);
   const showTutor = tutorAvailable && tutorOpen && session.mode === 'practice';

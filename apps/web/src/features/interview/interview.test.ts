@@ -65,6 +65,13 @@ describe('recordCheck', () => {
     expect(solved.solvedAfter).toBe(9000);
   });
 
+  it('keeps the code that first passed, for the debrief', () => {
+    const solved = recordCheck(bug, 2, 2, 4000, 'fixed code');
+    expect(solved.solvedCode).toBe('fixed code');
+    expect(recordCheck(solved, 2, 2, 6000, 'later edit').solvedCode).toBe('fixed code');
+    expect(recordCheck(bug, 1, 2, 4000, 'not yet').solvedCode).toBeNull();
+  });
+
   it('keeps a solved bug solved and its best score', () => {
     const solved = recordCheck(bug, 2, 2, 4000);
     const broken = recordCheck(solved, 0, 2, 8000);

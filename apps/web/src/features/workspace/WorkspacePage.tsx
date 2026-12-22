@@ -8,7 +8,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { exercisePath, findExercise, neighbours } from '@/content/catalog';
 import { loadExerciseContent, type ExerciseContent } from '@/content/exerciseContent';
 import type { Exercise } from '@/content/types';
-import { useTutorAvailable } from '@/features/tutor/tutorStore';
+import { useAiAvailable } from '@/features/ai/aiStore';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ExerciseNav } from './ExerciseNav';
 import { DesktopWorkspace } from './layouts/DesktopWorkspace';
@@ -85,7 +85,7 @@ function Workspace({ exercise }: { exercise: Exercise }) {
   const toggleSidebar = useWorkspacePrefs((state) => state.toggleSidebar);
   const tutorOpen = useWorkspacePrefs((state) => state.tutorOpen);
   const setTutorOpen = useWorkspacePrefs((state) => state.setTutorOpen);
-  const tutorAvailable = useTutorAvailable();
+  const tutorAvailable = useAiAvailable();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const closeDrawer = () => {
     setDrawerOpen(false);

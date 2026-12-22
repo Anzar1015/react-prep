@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSessionStore } from '@/features/account/session';
 import { fakeApi, testUser } from '@/test/fakeApi';
-import { sseResponse } from './sseResponse';
+import { sseResponse } from '@/features/ai/sseResponse';
+import { useAiStore } from '@/features/ai/aiStore';
 import { testSession } from './testSession';
 import { TutorPanel } from './TutorPanel';
 import { useTutorStore } from './tutorStore';
@@ -12,7 +13,8 @@ const status = { enabled: true, limit: 30, remaining: 12 };
 
 beforeEach(() => {
   useSessionStore.setState({ status: 'signed-in', user: testUser, ai: true });
-  useTutorStore.setState({ threads: {}, answering: null, quota: null });
+  useTutorStore.setState({ threads: {}, answering: null });
+  useAiStore.setState({ quota: null });
 });
 
 const input = () =>
@@ -22,9 +24,9 @@ describe('TutorPanel', () => {
   it('shows today’s questions left and where questions go', async () => {
     fakeApi({ 'GET /api/ai/status': () => status });
     render(<TutorPanel session={testSession()} />);
-    expect(await screen.findByText('12 of 30 questions left today.')).toBeVisible();
+    expect(await screen.findByText('12 of 30 AI questions left today.')).toBeVisible();
     expect(screen.getByText(/sent to Google’s Gemini API \(free tier\)/)).toBeVisible();
-    expect(input()).toHaveAccessibleDescription(/12 of 30 questions left today/);
+    expect(input()).toHaveAccessibleDescription(/12 of 30 AI questions left today/);
   });
 
   it('streams an answer to a question and counts it', async () => {
@@ -38,7 +40,7 @@ describe('TutorPanel', () => {
         ]),
     });
     render(<TutorPanel session={testSession()} />);
-    await screen.findByText('12 of 30 questions left today.');
+    await screen.findByText('12 of 30 AI questions left today.');
 
     await userEvent.type(input(), 'Why does it stay at 0?{Enter}');
 
@@ -47,7 +49,7 @@ describe('TutorPanel', () => {
     expect(conversation).toHaveTextContent('You: Why does it stay at 0?');
     expect(conversation).toHaveTextContent('Tutor: Look at how likes changes.');
     expect(screen.getByRole('status')).toHaveTextContent('The tutor answered.');
-    expect(screen.getByText('11 of 30 questions left today.')).toBeVisible();
+    expect(screen.getByText('11 of 30 AI questions left today.')).toBeVisible();
     expect(input()).toHaveValue('');
 
     const sent = calls.find((call) => call.path === '/api/ai/tutor')?.body;
@@ -164,7 +166,9 @@ describe('TutorPanel', () => {
     fakeApi({ 'GET /api/ai/status': () => ({ ...status, remaining: 0 }) });
     render(<TutorPanel session={testSession()} />);
     expect(
-      await screen.findByText('You’ve used all 30 of today’s questions. More tomorrow.'),
+      await screen.findByText(
+        'You’ve used all 30 of today’s AI questions. More tomorrow.',
+      ),
     ).toBeVisible();
     expect(input()).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Where should I start?' })).toBeDisabled();

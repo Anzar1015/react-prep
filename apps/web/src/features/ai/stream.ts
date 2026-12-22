@@ -1,9 +1,7 @@
-import type { AiStatus, TutorEvent, TutorRequest } from '@reactprep/shared';
-import { api, ApiError, OFFLINE_MESSAGE, responseError } from '@/lib/api';
+import type { TutorEvent } from '@reactprep/shared';
+import { ApiError, OFFLINE_MESSAGE, responseError } from '@/lib/api';
 
-const CUT_OFF = 'The answer was cut off. Try asking again.';
-
-export const fetchAiStatus = () => api<AiStatus>('GET', '/api/ai/status');
+const CUT_OFF = 'The answer was cut off. Try again.';
 
 function parseEvent(block: string): TutorEvent | null {
   const data = block
@@ -20,17 +18,19 @@ function parseEvent(block: string): TutorEvent | null {
 }
 
 /**
- * Asks the tutor, passing each piece of the answer to `onText` as it arrives.
- * Resolves with the questions left today once the answer is complete; rejects
- * with an ApiError, or with the abort reason when `signal` stops it.
+ * Posts to a streaming AI route, passing each piece of the answer to `onText`
+ * as it arrives. Resolves with the questions left today once the answer is
+ * complete; rejects with an ApiError, or with the abort reason when `signal`
+ * stops it.
  */
-export async function askTutor(
-  body: TutorRequest,
+export async function streamAnswer(
+  path: string,
+  body: unknown,
   { signal, onText }: { signal: AbortSignal; onText: (text: string) => void },
 ): Promise<{ remaining: number }> {
   let response: Response;
   try {
-    response = await fetch('/api/ai/tutor', {
+    response = await fetch(path, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },

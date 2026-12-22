@@ -140,7 +140,7 @@ describe('AI tutor', () => {
       });
     }
     const res = await ask(agent).expect(429);
-    expect(res.body.error.message).toMatch(/all 3 of today’s questions/);
+    expect(res.body.error.message).toMatch(/all 3 of today’s AI questions/);
     expect(gemini.requests).toHaveLength(3);
   });
 
@@ -185,7 +185,7 @@ describe('AI tutor', () => {
     const agent = await signedIn(testAiConfig(gemini));
     expect(events((await ask(agent).expect(200)).text)).toEqual([
       { type: 'delta', text: 'Start by' },
-      { type: 'error', message: 'The tutor isn’t available right now. Try again later.' },
+      { type: 'error', message: 'The AI isn’t available right now. Try again later.' },
     ]);
     expect((await agent.get('/api/ai/status')).body.remaining).toBe(2);
   });
@@ -219,7 +219,9 @@ describe('AI tutor', () => {
     const first = ask(agent).then((res) => res);
     // Wait until the first question has reached Gemini.
     await expect.poll(() => gemini.requests.length).toBe(1);
-    expect((await ask(agent).expect(429)).body.error.message).toMatch(/finish answering/);
+    expect((await ask(agent).expect(429)).body.error.message).toMatch(
+      /current answer to finish/,
+    );
     release();
     expect((await first).status).toBe(200);
   });

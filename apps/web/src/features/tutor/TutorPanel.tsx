@@ -20,18 +20,13 @@ import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { inputStyles } from '@/components/ui/TextField';
 import { Markdown } from '@/components/ui/Markdown';
+import { AiNotice } from '@/features/ai/AiNotice';
+import { ensureQuota, useOutOfQuestions } from '@/features/ai/aiStore';
 import { Pane } from '@/features/workspace/panes/Pane';
 import type { ExerciseSession } from '@/features/workspace/useExerciseSession';
 import { cn } from '@/lib/cn';
 import { tutorContext, type ThreadMessage } from './tutorContext';
-import {
-  ask,
-  clearThread,
-  loadQuota,
-  retryLast,
-  stopAnswer,
-  useTutorStore,
-} from './tutorStore';
+import { ask, clearThread, retryLast, stopAnswer, useTutorStore } from './tutorStore';
 
 const NO_MESSAGES: ThreadMessage[] = [];
 /** How close to the bottom counts as "reading the latest", in pixels. */
@@ -108,17 +103,16 @@ export function TutorPanel({
   const exerciseId = session.exercise.id;
   const thread = useTutorStore((state) => state.threads[exerciseId]) ?? NO_MESSAGES;
   const answering = useTutorStore((state) => state.answering !== null);
-  const quota = useTutorStore((state) => state.quota);
   const [draft, setDraft] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const inputId = useId();
   const noticeId = useId();
-  const outOfQuestions = quota?.remaining === 0;
+  const outOfQuestions = useOutOfQuestions();
 
   useEffect(() => {
-    if (!useTutorStore.getState().quota) void loadQuota();
+    ensureQuota();
   }, []);
 
   // Follow the answer as it arrives, unless the learner has scrolled up to read.
@@ -292,20 +286,7 @@ export function TutorPanel({
             </Button>
           )}
         </div>
-        <div id={noticeId} className="mt-2 space-y-1 text-xs leading-relaxed text-faint">
-          {quota && (
-            <p className={cn(outOfQuestions && 'text-danger')}>
-              {outOfQuestions
-                ? `You’ve used all ${quota.limit} of today’s questions. More tomorrow.`
-                : `${quota.remaining} of ${quota.limit} questions left today.`}
-            </p>
-          )}
-          <p>
-            Your question, code and test results are sent to Google’s Gemini API (free
-            tier), which may use them to improve Google’s products. Don’t include personal
-            information.
-          </p>
-        </div>
+        <AiNotice id={noticeId} className="mt-2" />
       </form>
     </Pane>
   );

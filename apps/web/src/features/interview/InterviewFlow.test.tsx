@@ -6,6 +6,7 @@ import { routes } from '@/app/routes';
 import { findExercise } from '@/content/catalog';
 import { useSessionStore } from '@/features/account/session';
 import { testUser } from '@/test/fakeApi';
+import { saveFixes } from '@/features/debrief/debriefStore';
 import { createInterview } from './interview';
 import { useInterviewHistory, useInterviewStore } from './interviewStore';
 
@@ -121,6 +122,45 @@ describe('mock interview', () => {
     expect(screen.getByText('Fixed 1 min 30 s into the interview')).toBeVisible();
     expect(screen.getAllByText('Not fixed. The tests were never run')).toHaveLength(2);
     expect(screen.getByText('5 min')).toBeVisible();
+  });
+
+  it('offers signed-in learners a debrief of each saved fix', async () => {
+    const interview = createInterview(1_000_000, () => 0);
+    const [first, ...rest] = interview.bugs;
+    if (!first) throw new Error('Expected three bugs');
+    useInterviewHistory.setState({
+      results: [
+        {
+          id: interview.id,
+          startedAt: interview.startedAt,
+          finishedAt: interview.startedAt + 5 * 60_000,
+          budget: interview.deadline - interview.startedAt,
+          reason: 'finished',
+          bugs: [
+            { id: first.id, bestPassed: 2, total: 2, solvedAfter: 90_000 },
+            ...rest.map(({ id }) => ({
+              id,
+              bestPassed: null,
+              total: null,
+              solvedAfter: null,
+            })),
+          ],
+        },
+      ],
+    });
+    saveFixes(interview.id, [{ id: first.id, code: 'fixed', solvedAfter: 90_000 }]);
+
+    renderAt(`/interview/results/${interview.id}`);
+    await screen.findByRole('heading', { level: 1, name: '1 of 3 bugs fixed' });
+    expect(
+      screen.queryByRole('button', { name: 'Discuss your fix' }),
+    ).not.toBeInTheDocument();
+
+    useSessionStore.setState({ status: 'signed-in', user: testUser, ai: true });
+    expect(
+      await screen.findAllByRole('button', { name: 'Discuss your fix' }),
+    ).toHaveLength(1);
+    useSessionStore.setState({ status: 'loading', user: null, ai: false });
   });
 
   it('says so when a result is missing', async () => {
